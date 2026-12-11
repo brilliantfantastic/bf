@@ -112,7 +112,9 @@ Do I have to add my ngrok test endpoint to my production app alongside the produ
 
 Spotify has made Apple Music seem more attractive simply based on a better ecosystem for their users.
 
-> *Update*: [Spotify has reversed course](https://developer.spotify.com/blog/2026-07-23-web-api-quota-updates) a bit on this one. Speaking up can work. Developers now have *more* available apps with 25 per account. Nice work! This makes it easier to test apps and the 'create-your-own-app' process is a bit more usable.
+> *UPDATE (December 8, 2026)* - Spotify has [updated their developer terms of service](https://developer.spotify.com/blog/2026-12-08-updates-to-spotify-for-developers). They added tiers for the apps and no longer require the 250k users minimum but require a KYC process. This makes much more sense IMO.
+
+> *UPDATE (July 23, 2026)*: [Spotify has reversed course](https://developer.spotify.com/blog/2026-07-23-web-api-quota-updates) a bit on this one. Speaking up can work. Developers now have *more* available apps with 25 per account. Nice work! This makes it easier to test apps and the 'create-your-own-app' process is a bit more usable.
 
 ### A monthly minimum of 250k active users
 
