@@ -25,6 +25,10 @@ defmodule BrilliantFantasticWeb.Router do
     get "/projects", ProjectController, :index
     get "/for_hire", ForHireController, :index
     get "/for-hire", ForHireController, :index
+    # PROTOTYPE (BF-196), throwaway
+    live "/prototype/thoughts", Prototype.ThoughtsLive, :index
+    live "/prototype/thoughts/:n", Prototype.ThoughtsLive, :show
+
     get "/sitemap.xml", SitemapController, :index
   end
 

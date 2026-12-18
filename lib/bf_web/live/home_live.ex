@@ -5,6 +5,7 @@ defmodule BrilliantFantasticWeb.HomeLive do
   alias BrilliantFantastic.ContactForm
   alias BrilliantFantastic.Photos
   alias BrilliantFantasticWeb.Components.Illustrations
+  alias BrilliantFantasticWeb.Prototype
 
   require Logger
 
@@ -50,6 +51,7 @@ defmodule BrilliantFantasticWeb.HomeLive do
 
     socket =
       socket
+      |> assign(:thoughts_variant, Prototype.Thoughts.variant(params))
       |> assign(:page_title, "home")
       |> assign(:page_url_path, "/")
       |> assign(:featured_post, List.first(posts))
