@@ -20,9 +20,7 @@ config :bf,
   # Thoughts pages are routed only where this is true. Read at compile time,
   # so changing it needs a deploy.
   thoughts_enabled: true,
-  media_url: "https://media.bf.lol",
-  media_bucket: "media.bf.lol",
-  media_endpoint: "https://t3.storage.dev"
+  media_url: "https://media.bf.lol"
 
 # Configure the endpoint
 config :bf, BrilliantFantasticWeb.Endpoint,

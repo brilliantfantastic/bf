@@ -100,16 +100,6 @@ Thoughts' photos and videos are stored by key (such as `thoughts/62-1.webp`) and
 [media.bf.lol](https://media.bf.lol) (a custom domain, through a CNAME at DNSimple).
 Browse and manage the bucket in the [Tigris console](https://console.storage.dev).
 
-To upload new media files, put them under `priv/static/media` (gitignored) at their key, set
-`TIGRIS_ACCESS_KEY_ID` and `TIGRIS_SECRET_ACCESS_KEY` in your `.envrc`, and run:
-
-```
-mix bf.media.upload --dry-run   # lists what would be uploaded
-mix bf.media.upload
-```
-
-Files already in the bucket are skipped. Run `mix help bf.media.upload` for the options.
-
 ## DEPLOYMENT
 
 This application is deployed to [Gigalixir](https://gigalixir.com) using buildpacks.
