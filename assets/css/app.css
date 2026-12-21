@@ -3949,6 +3949,9 @@ div:hover > .nav-available-sign {
 .thought-more { font: var(--meta); text-decoration: underline; text-underline-offset: 4px; }
 .thought-more:hover, .thought-meta a:hover { color: var(--hot); }
 .thought-body p + p { margin-top: 1em; }
+/* Long words and links wrap instead of widening the page */
+.thought-body, .billboard-text, .billboard-before { overflow-wrap: anywhere; }
+.billboard-band > *, .pinboard-show > * { min-width: 0; }
 .thought-body a { text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .thoughts img { filter: var(--photo); border-radius: var(--radius); object-fit: cover; }
 .thought-images { display: grid; gap: 0.5rem; }
@@ -4010,9 +4013,9 @@ div:hover > .nav-available-sign {
 .billboard-next .thought-meta { display: block; margin-bottom: 0.75rem; }
 .billboard-nav { display: flex; justify-content: space-between; gap: 1rem; font: var(--meta); padding: 2rem clamp(1.5rem, 5vw, 4rem) 8rem; }
 .billboard-nav a:hover { text-decoration: underline; }
-.billboard-show .billboard-band { min-height: 75vh; display: grid; align-content: center; }
+.billboard-show .billboard-band { min-height: 75vh; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; }
 @media (min-width: 64rem) {
-  .billboard-band.has-images { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center; }
+  .billboard-band.has-images { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4rem; align-items: center; }
   .billboard-band.has-images .thought-size-xl { font-size: 6rem; }
 }
 .billboard-band.has-images .thought-images { margin-bottom: 2rem; }
@@ -4036,7 +4039,7 @@ div:hover > .nav-available-sign {
 .pinboard-home h2 { font-size: 2.25rem; }
 .pinboard-strip { display: flex; gap: 1.75rem; overflow-x: auto; scroll-snap-type: x proximity; padding: 2rem clamp(1.5rem, 5vw, 4rem); }
 .pinboard-strip .pinboard-card { flex: 0 0 min(20rem, 80vw); min-height: 22rem; scroll-snap-align: center; }
-.pinboard-show { display: grid; gap: 3rem; }
+.pinboard-show { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3rem; }
 .pinboard-number { font-size: 5rem; line-height: 1; color: var(--hot); }
 .pinboard-show aside { display: grid; gap: 1.5rem; align-content: start; }
 .pinboard-show dl { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1.25rem; font: var(--meta); }
@@ -4050,7 +4053,7 @@ div:hover > .nav-available-sign {
 .pinboard-show .thought-body { font-family: var(--reading); font-size: 1.125rem; line-height: 1.7; max-width: 42rem; }
 .pinboard-show .thought-size-xl, .pinboard-show .thought-size-l { font-family: var(--font-display); font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.1; }
 @media (min-width: 64rem) {
-  .pinboard-show { grid-template-columns: 17rem 1fr; }
+  .pinboard-show { grid-template-columns: 17rem minmax(0, 1fr); }
   .pinboard-show article { min-height: 60vh; }
 }
 

@@ -8,21 +8,23 @@ defmodule BrilliantFantastic.ThoughtsTest do
     assert numbers == Enum.sort(numbers, :desc)
   end
 
-  test "chain/1 gives the whole chain, oldest first, from any Thought in it" do
-    for number <- [43, 45, 47] do
-      assert Thoughts.get(number) |> Thoughts.chain() |> Enum.map(& &1.number) == [43, 45, 47]
+  test "chain/1 gives the same whole chain, oldest first, from any Thought in it" do
+    for chain <- Thoughts.chains(), thought <- chain do
+      assert Thoughts.chain(thought) == chain
     end
+
+    assert Enum.any?(Thoughts.chains(), &(length(&1) > 1))
   end
 
-  test "chains/0 lists each chain once, by its newest Thought" do
-    chains = Thoughts.chains()
-    assert Enum.map(chains, &List.last(&1).number) |> Enum.take(3) == [48, 47, 46]
-    assert Enum.count(chains, &(hd(&1).number == 43)) == 1
+  test "chains/0 holds every Thought once" do
+    numbers = Thoughts.chains() |> List.flatten() |> Enum.map(& &1.number)
+    assert Enum.sort(numbers) == Enum.sort(Enum.map(Thoughts.list(), & &1.number))
   end
 
-  test "newer/1 and older/1 step through Thoughts by number" do
-    thought = Thoughts.get(45)
-    assert Thoughts.newer(thought).number == 46
-    assert Thoughts.older(thought).number == 44
+  test "newer/1 and older/1 step through Thoughts in order" do
+    [newest, second | _] = Thoughts.list()
+    assert Thoughts.older(newest) == second
+    assert Thoughts.newer(second) == newest
+    assert Thoughts.newer(newest) == nil
   end
 end

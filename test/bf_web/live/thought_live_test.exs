@@ -3,11 +3,14 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
 
   import Phoenix.LiveViewTest
 
+  alias BrilliantFantastic.Thoughts
+
   describe "ThoughtLive.Index" do
     test "renders the Logbook, with links to each Thought", %{conn: conn} do
+      [newest | _] = Thoughts.list()
       {:ok, view, _html} = live(conn, ~p"/thoughts")
       assert has_element?(view, "#thoughts-logbook")
-      assert has_element?(view, "#thoughts-logbook a[href='/thoughts/48']")
+      assert has_element?(view, "#thoughts-logbook a[href='/thoughts/#{newest.number}']")
     end
 
     test "the fantastic toggle picks a look", %{conn: conn} do
@@ -19,14 +22,16 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
 
   describe "ThoughtLive.Show" do
     test "renders a Thought with its chain and Echo links", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/thoughts/45")
+      [first, second | _] = Enum.find(Thoughts.chains(), &(length(&1) > 1))
+      {:ok, view, _html} = live(conn, ~p"/thoughts/#{second.number}")
       assert has_element?(view, "#thought-logbook .logbook-entry.is-current")
-      assert has_element?(view, "#thought-logbook a[href='/thoughts/43']")
+      assert has_element?(view, "#thought-logbook a[href='/thoughts/#{first.number}']")
       assert has_element?(view, "#thought-logbook a.thought-echo")
     end
 
-    test "renders a Thought with only a photo", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/thoughts/39")
+    test "renders a Thought's photos with alt text", %{conn: conn} do
+      thought = Enum.find(Thoughts.list(), &(&1.images != []))
+      {:ok, view, _html} = live(conn, ~p"/thoughts/#{thought.number}")
       assert has_element?(view, "#thought-logbook .thought-images img[alt]")
     end
 

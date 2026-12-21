@@ -305,7 +305,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
       ]}
     >
       <img :for={image <- Enum.take(@t.images, 1)} src={image.src} alt={image.alt} />
-      <span :if={@t.body != ""} class="pinboard-text">{@t.body}</span>
+      <span :if={@t.body != ""} class="pinboard-text">{plain_text(@t.body)}</span>
       <span class="thought-meta pinboard-foot">
         <span>{day(@t.published_at)}</span>
         <span :if={length(@t.images) > 1}>{length(@t.images)} photos</span>
@@ -366,8 +366,16 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   def excerpt(%{body: "", published_at: at}), do: "Photo from #{day(at)}"
 
   def excerpt(%{body: body}) do
-    line = body |> String.split("\n", parts: 2) |> hd()
+    line = body |> plain_text() |> String.split("\n", parts: 2) |> hd()
     if String.length(line) > 110, do: String.slice(line, 0, 107) <> "...", else: line
+  end
+
+  # For places that can't hold links: each link becomes its site's name.
+  defp plain_text(body) do
+    Enum.map_join(linkify(body), fn
+      {:link, url} -> URI.parse(url).host
+      text -> text
+    end)
   end
 
   defp paragraphs(body), do: String.split(body, ~r/\n\s*\n/, trim: true)
