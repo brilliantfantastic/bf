@@ -8,11 +8,15 @@ defmodule BrilliantFantasticWeb.ThoughtLive.Index do
   def mount(_params, _session, socket) do
     {:ok,
      socket
-     |> assign(:thoughts, Thoughts.list())
-     |> assign(:chains, Thoughts.chains())
+     |> assign_thoughts()
      |> assign(:page_title, "thoughts")
      |> assign(:page_description, "Short thoughts from Jamie Wright, posted here first.")
      |> assign(:page_url_path, "/thoughts")}
+  end
+
+  defp assign_thoughts(socket) do
+    thoughts = Thoughts.list()
+    socket |> assign(:thoughts, thoughts) |> assign(:chains, Thoughts.chains(thoughts))
   end
 
   def render(assigns) do

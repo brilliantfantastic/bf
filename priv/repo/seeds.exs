@@ -9,3 +9,7 @@
 #
 # We recommend using the bang functions (`insert!`, `update!`
 # and so on) as they will fail if something goes wrong.
+
+# Load the Bluesky backfill that Thoughts launch with. Safe to run again.
+{:ok, count} = BrilliantFantastic.Thoughts.import_backfill()
+IO.puts("Imported #{count} Thoughts from the Bluesky backfill")

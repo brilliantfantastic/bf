@@ -3,59 +3,55 @@ defmodule BrilliantFantastic.Thoughts.Thought do
   A short message by Jamie whose copy of record lives on the site.
 
   `number` is its permanent address, `/thoughts/<number>`. `follows` is the
-  number of the Thought this one follows up on, if any. `link_card` is the
-  preview of a link in it, made from the linked page's Open Graph tags.
-  `video` is a video that came with a backfilled Bluesky post; Thoughts
-  written on the site don't have one. `quote` is the Bluesky post a
-  backfilled quote post quotes. `echoes` are links to its copies on other
-  platforms.
+  Thought this one follows up on, if any. Its photos, video, link preview
+  and quoted post are stored with it; media is referred to by key (see
+  `BrilliantFantastic.Media`). `echoes` are its copies on other platforms.
   """
+  use Ecto.Schema
 
-  @enforce_keys [:number, :published_at]
-  defstruct [
-    :number,
-    :published_at,
-    :edited_at,
-    :follows,
-    :link_card,
-    :video,
-    :quote,
-    body: "",
-    images: [],
-    echoes: []
-  ]
+  import Ecto.Changeset
 
-  @type image :: %{src: String.t(), alt: String.t()}
-  @type link_card :: %{
-          optional(:image) => String.t(),
-          url: String.t(),
-          title: String.t(),
-          description: String.t()
-        }
-  @type video :: %{src: String.t(), poster: String.t(), alt: String.t()}
-  @type quote :: %{
-          optional(:avatar) => String.t(),
-          optional(:image) => String.t(),
-          optional(:image_alt) => String.t(),
-          optional(:video) => boolean(),
-          url: String.t(),
-          name: String.t(),
-          handle: String.t(),
-          published_at: NaiveDateTime.t(),
-          text: String.t()
-        }
-  @type echo :: %{platform: String.t(), url: String.t()}
+  alias BrilliantFantastic.Thoughts.{Echo, Image, LinkCard, Quote, Video}
 
-  @type t :: %__MODULE__{
-          number: pos_integer(),
-          published_at: NaiveDateTime.t(),
-          edited_at: NaiveDateTime.t() | nil,
-          follows: pos_integer() | nil,
-          body: String.t(),
-          images: [image()],
-          link_card: link_card() | nil,
-          video: video() | nil,
-          quote: quote() | nil,
-          echoes: [echo()]
-        }
+  @type t :: %__MODULE__{}
+
+  schema "thoughts" do
+    field :number, :integer
+    field :body, :string, default: ""
+    field :published_at, :utc_datetime
+    field :edited_at, :utc_datetime
+
+    belongs_to :follows, __MODULE__
+    has_many :echoes, Echo, on_replace: :delete
+
+    embeds_many :images, Image, on_replace: :delete
+    embeds_one :video, Video, on_replace: :delete
+    embeds_one :link_card, LinkCard, on_replace: :delete
+    embeds_one :quote, Quote, on_replace: :delete
+
+    timestamps(type: :utc_datetime)
+  end
+
+  @doc """
+  A Thought's own fields and media. `follows_id` is set by whoever links
+  the follow-up, not cast.
+  """
+  def changeset(thought, attrs) do
+    thought
+    |> cast(attrs, [:number, :body, :published_at, :edited_at], empty_values: [nil])
+    |> validate_required([:number, :published_at])
+    |> validate_number(:number, greater_than: 0)
+    |> cast_embed(:images)
+    |> cast_embed(:video)
+    |> cast_embed(:link_card)
+    |> cast_embed(:quote)
+    |> unique_constraint(:number)
+  end
+
+  @doc "A Thought from the Bluesky backfill, with the Echoes it already has."
+  def backfill_changeset(thought, attrs) do
+    thought
+    |> changeset(attrs)
+    |> cast_assoc(:echoes, with: &Echo.changeset/2)
+  end
 end

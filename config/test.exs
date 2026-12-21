@@ -47,3 +47,6 @@ config :bf, :photos_manifest, Path.expand("../test/fixtures/photos.manifest", __
 
 # Route the Thoughts pages so they can be tested
 config :bf, thoughts_enabled: true
+
+# Stub the media bucket's HTTP calls (see BrilliantFantastic.Media.Bucket)
+config :bf, :media_req_options, plug: {Req.Test, BrilliantFantastic.Media.Bucket}, retry: false

@@ -2,28 +2,39 @@ defmodule BrilliantFantastic.Thoughts do
   @moduledoc """
   Thoughts: short messages by Jamie whose copy of record lives on the site.
 
-  Storage isn't built yet, so this serves the backfill of Jamie's Bluesky posts,
-  `BrilliantFantastic.Thoughts.Backfill`, which is what Thoughts launch with.
-  The pages are only routed where `config :bf, :thoughts_enabled` is true.
+  They're stored in Postgres. They launch with a backfill of Jamie's Bluesky
+  posts (`BrilliantFantastic.Thoughts.Backfill`), which `import_backfill/0`
+  loads. The pages are only routed where `config :bf, :thoughts_enabled` is
+  true.
   """
+  import Ecto.Query
 
+  alias BrilliantFantastic.Repo
   alias BrilliantFantastic.Thoughts.{Backfill, Thought}
 
-  @doc "Whether the Thoughts pages are on. Off in production until storage exists."
+  @preloads [:echoes, :follows]
+
+  @doc "Whether the Thoughts pages are on. Off in production until launch."
   @spec enabled?() :: boolean()
   def enabled?, do: Application.get_env(:bf, :thoughts_enabled, false)
 
-  @doc "All published Thoughts, newest first."
+  @doc "All Thoughts, newest first."
   @spec list() :: [Thought.t()]
-  def list, do: Backfill.all()
+  def list do
+    Thought |> order_by(desc: :number) |> preload(^@preloads) |> Repo.all()
+  end
 
   @doc "The newest `count` Thoughts."
   @spec recent(non_neg_integer()) :: [Thought.t()]
-  def recent(count), do: Enum.take(list(), count)
+  def recent(count) do
+    Thought |> order_by(desc: :number) |> limit(^count) |> preload(^@preloads) |> Repo.all()
+  end
 
   @doc "Finds a Thought by its number, or returns nil."
-  @spec get(integer()) :: Thought.t() | nil
-  def get(number), do: Enum.find(list(), &(&1.number == number))
+  @spec get_by_number(integer()) :: Thought.t() | nil
+  def get_by_number(number) do
+    Thought |> Repo.get_by(number: number) |> Repo.preload(@preloads)
+  end
 
   @doc "The whole chain of follow-ups a Thought belongs to, oldest first."
   @spec chain(Thought.t()) :: [Thought.t()]
@@ -32,30 +43,90 @@ defmodule BrilliantFantastic.Thoughts do
     [root | follow_ups(root)]
   end
 
-  @doc "Every chain, newest activity first. A Thought with no follow-ups is a chain of one."
-  @spec chains() :: [[Thought.t()]]
-  def chains do
-    list() |> Enum.map(&chain/1) |> Enum.uniq_by(&hd(&1).number)
+  @doc """
+  Groups Thoughts into chains, each oldest first, with the chain holding the
+  newest Thought first. A Thought with no follow-ups is a chain of one.
+  """
+  @spec chains([Thought.t()]) :: [[Thought.t()]]
+  def chains(thoughts) do
+    by_id = Map.new(thoughts, &{&1.id, &1})
+
+    thoughts
+    |> Enum.group_by(&root_id(&1, by_id))
+    |> Map.values()
+    |> Enum.map(fn chain -> Enum.sort_by(chain, & &1.number) end)
+    |> Enum.sort_by(fn chain -> List.last(chain).number end, :desc)
   end
 
   @doc "The Thought that follows up on this one, if any."
   @spec follow_up(Thought.t()) :: Thought.t() | nil
-  def follow_up(thought), do: Enum.find(list(), &(&1.follows == thought.number))
+  def follow_up(thought) do
+    Thought
+    |> where(follows_id: ^thought.id)
+    |> order_by(:number)
+    |> limit(1)
+    |> preload(^@preloads)
+    |> Repo.one()
+  end
 
   @doc "The Thought published just after this one, if any."
   @spec newer(Thought.t()) :: Thought.t() | nil
-  def newer(thought), do: list() |> Enum.reverse() |> Enum.find(&(&1.number > thought.number))
+  def newer(thought) do
+    Thought
+    |> where([t], t.number > ^thought.number)
+    |> order_by(:number)
+    |> limit(1)
+    |> Repo.one()
+  end
 
   @doc "The Thought published just before this one, if any."
   @spec older(Thought.t()) :: Thought.t() | nil
-  def older(thought), do: Enum.find(list(), &(&1.number < thought.number))
+  def older(thought) do
+    Thought
+    |> where([t], t.number < ^thought.number)
+    |> order_by(desc: :number)
+    |> limit(1)
+    |> Repo.one()
+  end
 
-  defp root(%Thought{follows: nil} = thought), do: thought
+  @doc """
+  Loads the Bluesky backfill into the database. Safe to run again: each
+  Thought is matched by number and updated, and its Echoes replaced.
+  """
+  @spec import_backfill([map()]) :: {:ok, non_neg_integer()} | {:error, term()}
+  def import_backfill(entries \\ Backfill.all()) do
+    Repo.transaction(fn ->
+      ids =
+        Map.new(entries, fn attrs ->
+          thought =
+            (Repo.get_by(Thought, number: attrs.number) || %Thought{})
+            |> Repo.preload(:echoes)
+            |> Thought.backfill_changeset(Map.delete(attrs, :follows))
+            |> Repo.insert_or_update()
+            |> case do
+              {:ok, thought} -> thought
+              {:error, changeset} -> Repo.rollback(changeset)
+            end
+
+          {attrs.number, thought.id}
+        end)
+
+      for %{number: number} = attrs <- entries do
+        Thought
+        |> where(number: ^number)
+        |> Repo.update_all(set: [follows_id: attrs[:follows] && Map.fetch!(ids, attrs.follows)])
+      end
+
+      length(entries)
+    end)
+  end
+
+  defp root(%Thought{follows_id: nil} = thought), do: thought
 
   defp root(thought) do
-    case get(thought.follows) do
+    case Repo.get(Thought, thought.follows_id) do
       nil -> thought
-      parent -> root(parent)
+      parent -> parent |> Repo.preload(@preloads) |> root()
     end
   end
 
@@ -63,6 +134,13 @@ defmodule BrilliantFantastic.Thoughts do
     case follow_up(thought) do
       nil -> []
       next -> [next | follow_ups(next)]
+    end
+  end
+
+  defp root_id(thought, by_id) do
+    case by_id[thought.follows_id] do
+      nil -> thought.id
+      parent -> root_id(parent, by_id)
     end
   end
 end
