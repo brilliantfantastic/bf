@@ -8,6 +8,7 @@ defmodule BrilliantFantasticWeb.Router do
     plug :put_root_layout, html: {BrilliantFantasticWeb.Layouts, :root}
     plug :protect_from_forgery
     plug :put_secure_browser_headers
+    plug BrilliantFantasticWeb.Plugs.PreferencesPlug
   end
 
   pipeline :api do
@@ -26,6 +27,17 @@ defmodule BrilliantFantasticWeb.Router do
     get "/for_hire", ForHireController, :index
     get "/for-hire", ForHireController, :index
     get "/sitemap.xml", SitemapController, :index
+  end
+
+  # Thoughts can't be stored yet, so until they can these pages are only
+  # routed where `:thoughts_enabled` is set (dev and test).
+  if Application.compile_env(:bf, :thoughts_enabled, false) do
+    scope "/", BrilliantFantasticWeb do
+      pipe_through :browser
+
+      live "/thoughts", ThoughtLive.Index, :index
+      live "/thoughts/:number", ThoughtLive.Show, :show
+    end
   end
 
   # Other scopes may use custom stacks.

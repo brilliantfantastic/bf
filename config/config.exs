@@ -16,7 +16,10 @@ config :bf,
   contact_from_email: "noreply@bf.lol",
   # Shows the "Available" sign hanging under the For Hire nav link.
   # Overridden at runtime by the AVAILABLE_FOR_HIRE env var.
-  available_for_hire: false
+  available_for_hire: false,
+  # Thoughts pages are routed only where this is true. Storage isn't built
+  # yet, so production keeps it off until Thoughts launch.
+  thoughts_enabled: false
 
 # Configure the endpoint
 config :bf, BrilliantFantasticWeb.Endpoint,

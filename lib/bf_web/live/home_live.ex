@@ -4,7 +4,10 @@ defmodule BrilliantFantasticWeb.HomeLive do
   alias BrilliantFantastic.Blog
   alias BrilliantFantastic.ContactForm
   alias BrilliantFantastic.Photos
+  alias BrilliantFantastic.Thoughts
   alias BrilliantFantasticWeb.Components.Illustrations
+
+  import BrilliantFantasticWeb.ThoughtComponents
 
   require Logger
 
@@ -55,6 +58,8 @@ defmodule BrilliantFantasticWeb.HomeLive do
       |> assign(:featured_post, List.first(posts))
       |> assign(:recent_posts, Enum.drop(posts, 1))
       |> assign(:direction, direction)
+      |> assign(:thoughts, if(Thoughts.enabled?(), do: Thoughts.recent(6), else: []))
+      |> assign(:thought_chains, if(Thoughts.enabled?(), do: Thoughts.chains(), else: []))
       |> assign_photos_and_treatment()
       |> assign(:form, to_form(ContactForm.changeset(prefill_contact(params))))
       |> assign(:contact_submitted, false)
