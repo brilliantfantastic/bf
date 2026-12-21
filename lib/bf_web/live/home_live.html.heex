@@ -81,14 +81,14 @@
 <Layouts.nav_menu morph randomize_direction />
 
 <%!-- Thoughts: Logbook and Billboard sit above the blog, Pinboard below it --%>
-<.by_look :if={@thoughts != []} look={@thoughts_look}>
+<.by_view :if={@thoughts != []}>
   <:logbook><.logbook_home thoughts={@thoughts} /></:logbook>
   <:billboard><.billboard_home thoughts={@thoughts} /></:billboard>
-</.by_look>
+</.by_view>
 
 <.latest_blog_section featured_post={@featured_post} recent_posts={@recent_posts} />
 
-<div :if={@thoughts != [] && @thoughts_look == "pinboard"} class="hidden fantastic:block">
+<div :if={@thoughts != []} class="thoughts-view-pinboard">
   <.pinboard_home chains={@thought_chains} />
 </div>
 

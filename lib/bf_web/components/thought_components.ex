@@ -2,43 +2,69 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   @moduledoc """
   How Thoughts look on the site.
 
-  There are three looks. The brilliant theme always uses Logbook. The
-  fantastic theme uses a look picked at random on each visit:
+  There are three views. The brilliant theme always uses Logbook. On the
+  fantastic theme, the visitor picks one with `view_switcher/1`, and a cookie
+  remembers it:
 
     * **Logbook**: a dated column. A chain of follow-ups is shown whole.
     * **Billboard**: full-width bands, with bigger type for shorter Thoughts.
       A follow-up stands alone and quotes the Thought it follows.
     * **Pinboard**: a wall of cards. A chain collapses into one stacked card.
 
-  The theme is only known in the browser, so pages render Logbook for
-  everyone and the fantastic look beside it, and CSS shows the right one.
-  Until the LiveView connects, the look is nil and both themes see Logbook.
+  Pages render every view, and CSS shows the one that matches the
+  `data-theme` and `data-thoughts-view` attributes on `<html>`. Those come
+  from cookies, so the first render is already right, and switching is
+  instant.
   """
   use BrilliantFantasticWeb, :html
 
   alias BrilliantFantastic.Thoughts
 
-  @looks ~w(logbook billboard pinboard)
-
-  @doc "Picks a look for the fantastic theme."
-  def random_look, do: Enum.random(@looks)
-
   @doc """
-  Renders the Logbook for everyone, and swaps in the fantastic look when the
-  fantastic theme is on.
+  Renders each view in a wrapper that CSS shows or hides. Billboard and
+  Pinboard are optional, for places that only have some views.
   """
-  attr :look, :string, default: nil
   slot :logbook, required: true
   slot :billboard
   slot :pinboard
 
-  def by_look(assigns) do
+  def by_view(assigns) do
     ~H"""
-    <div class={[@look not in [nil, "logbook"] && "fantastic:hidden"]}>
-      {render_slot(@logbook)}
+    <div class="thoughts-view-logbook">{render_slot(@logbook)}</div>
+    <div :if={@billboard != []} class="thoughts-view-billboard">{render_slot(@billboard)}</div>
+    <div :if={@pinboard != []} class="thoughts-view-pinboard">{render_slot(@pinboard)}</div>
+    """
+  end
+
+  @doc "The fantastic theme's buttons for picking a view. Hidden on brilliant."
+  def view_switcher(assigns) do
+    assigns =
+      assign(assigns, :views, [
+        {"logbook", "Logbook", "hero-bars-3-bottom-left"},
+        {"billboard", "Large", "hero-rectangle-stack"},
+        {"pinboard", "Grid", "hero-squares-2x2"}
+      ])
+
+    ~H"""
+    <div
+      id="thoughts-view-switcher"
+      class="thoughts-view-switcher"
+      role="group"
+      aria-label="View"
+      phx-update="ignore"
+    >
+      <button
+        :for={{view, label, icon} <- @views}
+        type="button"
+        data-thoughts-view-button={view}
+        aria-pressed="false"
+        aria-label={label}
+        title={label}
+        phx-click={JS.dispatch("bf:thoughts-view", detail: %{view: view})}
+      >
+        <.icon name={icon} class="size-5" />
+      </button>
     </div>
-    <div :if={@look == "billboard"} class="hidden fantastic:block">{render_slot(@billboard)}</div>
-    <div :if={@look == "pinboard"} class="hidden fantastic:block">{render_slot(@pinboard)}</div>
     """
   end
 

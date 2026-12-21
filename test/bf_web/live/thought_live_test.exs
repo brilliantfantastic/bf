@@ -13,10 +13,17 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
       assert has_element?(view, "#thoughts-logbook a[href='/thoughts/#{newest.number}']")
     end
 
-    test "the fantastic toggle picks a look", %{conn: conn} do
+    test "renders every view, with the fantastic view buttons", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/thoughts")
-      render_click(view, "randomize-direction", %{})
-      assert has_element?(view, "#thoughts-logbook")
+      assert has_element?(view, ".thoughts-view-billboard #thoughts-billboard")
+      assert has_element?(view, ".thoughts-view-pinboard #thoughts-pinboard")
+
+      for name <- ~w(logbook billboard pinboard) do
+        assert has_element?(
+                 view,
+                 "#thoughts-view-switcher button[data-thoughts-view-button='#{name}']"
+               )
+      end
     end
   end
 
@@ -101,5 +108,33 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
   test "the home page shows the latest Thoughts", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
     assert has_element?(view, "#thoughts-home-logbook a[href='/thoughts']")
+  end
+
+  describe "remembered choices" do
+    test "the theme and view cookies are on the page from the first render", %{conn: conn} do
+      html =
+        conn
+        |> put_req_cookie("bf_theme", "fantastic")
+        |> put_req_cookie("bf_thoughts_view", "pinboard")
+        |> get(~p"/thoughts")
+        |> html_response(200)
+
+      [root] = html |> LazyHTML.from_document() |> LazyHTML.query("html") |> Enum.to_list()
+      assert LazyHTML.attribute(root, "data-theme") == ["fantastic"]
+      assert LazyHTML.attribute(root, "data-thoughts-view") == ["pinboard"]
+    end
+
+    test "cookies with anything else are ignored", %{conn: conn} do
+      html =
+        conn
+        |> put_req_cookie("bf_theme", "<script>")
+        |> put_req_cookie("bf_thoughts_view", "sideways")
+        |> get(~p"/thoughts")
+        |> html_response(200)
+
+      [root] = html |> LazyHTML.from_document() |> LazyHTML.query("html") |> Enum.to_list()
+      assert LazyHTML.attribute(root, "data-theme") == []
+      assert LazyHTML.attribute(root, "data-thoughts-view") == []
+    end
   end
 end

@@ -60,7 +60,6 @@ defmodule BrilliantFantasticWeb.HomeLive do
       |> assign(:direction, direction)
       |> assign(:thoughts, if(Thoughts.enabled?(), do: Thoughts.recent(6), else: []))
       |> assign(:thought_chains, if(Thoughts.enabled?(), do: Thoughts.chains(), else: []))
-      |> assign(:thoughts_look, if(connected?(socket), do: random_look()))
       |> assign_photos_and_treatment()
       |> assign(:form, to_form(ContactForm.changeset(prefill_contact(params))))
       |> assign(:contact_submitted, false)
@@ -76,7 +75,6 @@ defmodule BrilliantFantasticWeb.HomeLive do
     {:noreply,
      socket
      |> assign(:direction, direction)
-     |> assign(:thoughts_look, random_look())
      |> assign_photos_and_treatment()}
   end
 

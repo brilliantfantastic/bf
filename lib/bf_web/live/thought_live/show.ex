@@ -6,7 +6,7 @@ defmodule BrilliantFantasticWeb.ThoughtLive.Show do
   alias BrilliantFantastic.Thoughts
 
   def mount(_params, _session, socket) do
-    {:ok, assign(socket, :look, if(connected?(socket), do: random_look()))}
+    {:ok, socket}
   end
 
   def handle_params(%{"number" => number}, _uri, socket) do
@@ -14,11 +14,6 @@ defmodule BrilliantFantasticWeb.ThoughtLive.Show do
       {number, ""} -> assign_thought(socket, Thoughts.get(number))
       _ -> assign_thought(socket, nil)
     end
-  end
-
-  # The fantastic toggle in the nav picks a new look.
-  def handle_event("randomize-direction", _params, socket) do
-    {:noreply, assign(socket, :look, random_look())}
   end
 
   defp assign_thought(socket, nil) do
@@ -43,12 +38,13 @@ defmodule BrilliantFantasticWeb.ThoughtLive.Show do
 
   def render(assigns) do
     ~H"""
-    <Layouts.nav_menu randomize_direction />
-    <.by_look look={@look}>
+    <Layouts.nav_menu />
+    <.view_switcher />
+    <.by_view>
       <:logbook><.logbook_show thought={@thought} /></:logbook>
       <:billboard><.billboard_show thought={@thought} /></:billboard>
       <:pinboard><.pinboard_show thought={@thought} /></:pinboard>
-    </.by_look>
+    </.by_view>
     <.thought_viewer />
     """
   end

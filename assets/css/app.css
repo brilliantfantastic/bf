@@ -4120,3 +4120,22 @@ div:hover > .nav-available-sign {
   .thought-viewer img, .thought-viewer video { max-height: calc(100dvh - 9rem); }
 }
 @media (prefers-reduced-motion: reduce) { .thought-viewer button, .thought-video-expand { transition: none; } }
+
+/* Which view of Thoughts shows. Brilliant is always Logbook; fantastic shows
+   the view on <html data-thoughts-view>, which a cookie remembers. */
+.thoughts-view-billboard, .thoughts-view-pinboard { display: none; }
+[data-theme="fantastic"]:not([data-thoughts-view="logbook"]) .thoughts-view-logbook { display: none; }
+[data-theme="fantastic"][data-thoughts-view="billboard"] .thoughts-view-billboard,
+[data-theme="fantastic"][data-thoughts-view="pinboard"] .thoughts-view-pinboard { display: block; }
+/* Until a view is set, fantastic shows Logbook too */
+[data-theme="fantastic"]:not([data-thoughts-view]) .thoughts-view-logbook { display: block; }
+
+/* The fantastic theme's view buttons */
+.thoughts-view-switcher { display: none; }
+[data-theme="fantastic"] .thoughts-view-switcher { display: flex; justify-content: flex-end; gap: 0.25rem; padding: 1rem clamp(1rem, 4vw, 4rem) 0; margin-bottom: -0.5rem; position: relative; z-index: 1; }
+.thoughts-view-switcher button { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; color: var(--color-base-content); opacity: 0.6; cursor: pointer; transition: opacity 150ms, background 150ms, transform 150ms; }
+.thoughts-view-switcher button:hover { opacity: 1; background: color-mix(in oklch, var(--color-base-content) 10%, transparent); }
+.thoughts-view-switcher button:active { transform: scale(0.92); }
+.thoughts-view-switcher button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; opacity: 1; }
+.thoughts-view-switcher button[aria-pressed="true"] { opacity: 1; background: var(--color-primary); color: var(--color-primary-content); }
+@media (prefers-reduced-motion: reduce) { .thoughts-view-switcher button { transition: none; } }

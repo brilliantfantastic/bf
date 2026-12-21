@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme={assigns[:theme]} data-thoughts-view={assigns[:thoughts_view]}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -313,18 +313,57 @@
 
         window.__themeDirection = null;
 
+        // Choices are remembered in cookies so the server can render them too
+        // (see BrilliantFantasticWeb.Plugs.PreferencesPlug).
+        const readCookie = (name) =>
+          document.cookie.split("; ").find((c) => c.startsWith(name + "="))?.split("=")[1];
+        const writeCookie = (name, value) => {
+          document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`;
+        };
+
         const setTheme = (theme) => {
           const prev = document.documentElement.getAttribute("data-theme");
           window.__themeDirection = (theme === "fantastic") ? "to-fantastic" : "to-brilliant";
           localStorage.setItem("phx:theme", theme);
+          writeCookie("bf_theme", theme);
           document.documentElement.setAttribute("data-theme", theme);
           if (theme === "fantastic") applyRandomPalettes();
           else clearPalette();
         };
 
-        if (!document.documentElement.hasAttribute("data-theme")) {
-          setTheme(localStorage.getItem("phx:theme") || "brilliant");
-        }
+        // The server sets data-theme from the cookie when it has one. Older
+        // visits only have localStorage.
+        setTheme(
+          document.documentElement.getAttribute("data-theme") ||
+            readCookie("bf_theme") ||
+            localStorage.getItem("phx:theme") ||
+            "brilliant"
+        );
+
+        // On the fantastic side, Thoughts show in the view the visitor chose.
+        // The first visit gets one at random, which then sticks.
+        const THOUGHTS_VIEWS = ["logbook", "billboard", "pinboard"];
+        const syncThoughtsViewButtons = () => {
+          const view = document.documentElement.getAttribute("data-thoughts-view");
+          document.querySelectorAll("[data-thoughts-view-button]").forEach((button) => {
+            button.setAttribute("aria-pressed", String(button.dataset.thoughtsViewButton === view));
+          });
+        };
+        const setThoughtsView = (view) => {
+          document.documentElement.setAttribute("data-thoughts-view", view);
+          writeCookie("bf_thoughts_view", view);
+          syncThoughtsViewButtons();
+        };
+        const savedView =
+          document.documentElement.getAttribute("data-thoughts-view") || readCookie("bf_thoughts_view");
+        setThoughtsView(
+          THOUGHTS_VIEWS.includes(savedView)
+            ? savedView
+            : THOUGHTS_VIEWS[Math.floor(Math.random() * THOUGHTS_VIEWS.length)]
+        );
+        window.addEventListener("bf:thoughts-view", (e) => setThoughtsView(e.detail.view));
+        window.addEventListener("DOMContentLoaded", syncThoughtsViewButtons);
+        window.addEventListener("phx:page-loading-stop", syncThoughtsViewButtons);
         window.addEventListener("storage", (e) => e.key === "phx:theme" && setTheme(e.newValue || "brilliant"));
         window.addEventListener("phx:set-theme", (e) => setTheme(e.target.dataset.phxTheme));
       })();

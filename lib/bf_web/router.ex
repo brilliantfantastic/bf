@@ -8,6 +8,7 @@ defmodule BrilliantFantasticWeb.Router do
     plug :put_root_layout, html: {BrilliantFantasticWeb.Layouts, :root}
     plug :protect_from_forgery
     plug :put_secure_browser_headers
+    plug BrilliantFantasticWeb.Plugs.PreferencesPlug
   end
 
   pipeline :api do
