@@ -39,6 +39,9 @@ npm-debug.log
 # Claude Code
 .claude/
 
+# Local environment for direnv, with real secrets (see .envrc.example)
+.envrc
+
 # Photo source originals — processed locally, outputs committed, originals are not
 /priv/photos_source/**/*
 !/priv/photos_source/brilliant/

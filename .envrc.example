@@ -1,0 +1,15 @@
+# Local environment for this project, loaded by direnv (https://direnv.net).
+#
+#   cp .envrc.example .envrc   # then fill in the values
+#   direnv allow
+#
+# .envrc is gitignored. Never commit real values.
+
+# Postgres port, if yours doesn't listen on 5432 (see README).
+# export DATABASE_PORT=5452
+
+# Tigris access key for the media bucket, used by `mix bf.media.upload`.
+# Create it in the Tigris console, limited to the media.bf.lol bucket,
+# with Editor access. Only needed on machines that upload media.
+export AWS_ACCESS_KEY_ID=
+export AWS_SECRET_ACCESS_KEY=
