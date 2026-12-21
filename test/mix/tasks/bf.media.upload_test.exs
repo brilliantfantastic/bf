@@ -11,12 +11,12 @@ defmodule Mix.Tasks.Bf.Media.UploadTest do
     File.write!(Path.join(dir, "thoughts/1-1.webp"), "new photo")
     File.write!(Path.join(dir, "thoughts/avatars/a.webp"), "old avatar")
 
-    System.put_env("AWS_ACCESS_KEY_ID", "test-key")
-    System.put_env("AWS_SECRET_ACCESS_KEY", "test-secret")
+    System.put_env("TIGRIS_ACCESS_KEY_ID", "test-key")
+    System.put_env("TIGRIS_SECRET_ACCESS_KEY", "test-secret")
 
     on_exit(fn ->
-      System.delete_env("AWS_ACCESS_KEY_ID")
-      System.delete_env("AWS_SECRET_ACCESS_KEY")
+      System.delete_env("TIGRIS_ACCESS_KEY_ID")
+      System.delete_env("TIGRIS_SECRET_ACCESS_KEY")
     end)
 
     Mix.shell(Mix.Shell.Process)
@@ -51,9 +51,9 @@ defmodule Mix.Tasks.Bf.Media.UploadTest do
   end
 
   test "stops without an access key", %{tmp_dir: dir} do
-    System.delete_env("AWS_ACCESS_KEY_ID")
+    System.delete_env("TIGRIS_ACCESS_KEY_ID")
 
-    assert_raise Mix.Error, ~r/AWS_ACCESS_KEY_ID/, fn ->
+    assert_raise Mix.Error, ~r/TIGRIS_ACCESS_KEY_ID/, fn ->
       Mix.Tasks.Bf.Media.Upload.run(["--source", dir])
     end
   end

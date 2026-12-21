@@ -6,7 +6,7 @@ defmodule Mix.Tasks.Bf.Media.Upload do
   at the same key it's served at locally (`thoughts/62-1.webp` and so on).
   Files already in the bucket are skipped.
 
-      AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... mix bf.media.upload
+      TIGRIS_ACCESS_KEY_ID=... TIGRIS_SECRET_ACCESS_KEY=... mix bf.media.upload
 
   The access key comes from the environment and is never stored. The bucket
   and endpoint come from `config :bf, :media_bucket` and `:media_endpoint`.
@@ -75,8 +75,8 @@ defmodule Mix.Tasks.Bf.Media.Upload do
     [
       bucket: opts[:bucket] || Application.fetch_env!(:bf, :media_bucket),
       endpoint: Application.fetch_env!(:bf, :media_endpoint),
-      access_key_id: env!("AWS_ACCESS_KEY_ID", opts),
-      secret_access_key: env!("AWS_SECRET_ACCESS_KEY", opts)
+      access_key_id: env!("TIGRIS_ACCESS_KEY_ID", opts),
+      secret_access_key: env!("TIGRIS_SECRET_ACCESS_KEY", opts)
     ]
   end
 

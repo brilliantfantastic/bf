@@ -103,7 +103,7 @@ Thoughts' photos and videos are stored by key (such as `thoughts/62-1.webp`) and
 move to the public Tigris bucket `media.bf.lol`.
 
 To upload new media files, put them under `priv/static/media` at their key, set
-`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in your `.envrc`, and run:
+`TIGRIS_ACCESS_KEY_ID` and `TIGRIS_SECRET_ACCESS_KEY` in your `.envrc`, and run:
 
 ```
 mix bf.media.upload --dry-run   # lists what would be uploaded
