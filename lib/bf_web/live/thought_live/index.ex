@@ -29,6 +29,7 @@ defmodule BrilliantFantasticWeb.ThoughtLive.Index do
       <:billboard><.billboard_stream thoughts={@thoughts} /></:billboard>
       <:pinboard><.pinboard_stream chains={@chains} /></:pinboard>
     </.by_look>
+    <.thought_viewer />
     """
   end
 end

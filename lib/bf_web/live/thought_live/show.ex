@@ -49,6 +49,7 @@ defmodule BrilliantFantasticWeb.ThoughtLive.Show do
       <:billboard><.billboard_show thought={@thought} /></:billboard>
       <:pinboard><.pinboard_show thought={@thought} /></:pinboard>
     </.by_look>
+    <.thought_viewer />
     """
   end
 end

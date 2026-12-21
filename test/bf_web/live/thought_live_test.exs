@@ -65,6 +65,22 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
       refute has_element?(view, "#thought-logbook .thought-body a[href*='bsky.app']")
     end
 
+    test "photos and videos open in the full-size viewer", %{conn: conn} do
+      photo = Enum.find(Thoughts.list(), &(&1.images != []))
+      {:ok, view, _html} = live(conn, ~p"/thoughts/#{photo.number}")
+      assert has_element?(view, "dialog#thought-viewer")
+      [image | _] = photo.images
+
+      assert has_element?(
+               view,
+               "#thought-logbook button.thought-zoom[data-viewer-src='#{image.src}']"
+             )
+
+      video = Enum.find(Thoughts.list(), & &1.video)
+      {:ok, view, _html} = live(conn, ~p"/thoughts/#{video.number}")
+      assert has_element?(view, "#thought-logbook button[data-viewer-type='video']")
+    end
+
     test "redirects to the stream for a missing Thought", %{conn: conn} do
       assert {:error, {:live_redirect, %{to: "/thoughts"}}} = live(conn, ~p"/thoughts/9999")
       assert {:error, {:live_redirect, %{to: "/thoughts"}}} = live(conn, ~p"/thoughts/nope")

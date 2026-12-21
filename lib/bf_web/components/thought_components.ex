@@ -372,10 +372,22 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
 
   attr :t, :map, required: true
 
+  # Each photo opens full size in the viewer (see `thought_viewer/1`).
   defp thought_images(assigns) do
     ~H"""
     <div :if={@t.images != []} class={["thought-images", "thought-images-#{length(@t.images)}"]}>
-      <img :for={image <- @t.images} src={image.src} alt={image.alt} />
+      <button
+        :for={image <- @t.images}
+        type="button"
+        class="thought-zoom"
+        data-viewer-group={@t.number}
+        data-viewer-type="image"
+        data-viewer-src={image.src}
+        data-viewer-alt={image.alt}
+        aria-label={"Open photo full size: #{image.alt}"}
+      >
+        <img src={image.src} alt={image.alt} />
+      </button>
     </div>
     """
   end
@@ -383,19 +395,150 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   attr :t, :map, required: true
 
   # Plays inline. Nothing loads until it's played, apart from the poster.
+  # Plays inline, and the corner button opens it full size in the viewer.
   defp thought_video(assigns) do
     ~H"""
-    <video
-      :if={@t.video}
-      class="thought-video"
-      src={@t.video.src}
-      poster={@t.video.poster}
-      aria-label={@t.video.alt}
-      controls
-      playsinline
-      preload="none"
+    <div :if={@t.video} class="thought-video">
+      <video
+        src={@t.video.src}
+        poster={@t.video.poster}
+        aria-label={@t.video.alt}
+        controls
+        playsinline
+        preload="none"
+      >
+      </video>
+      <button
+        type="button"
+        class="thought-video-expand"
+        data-viewer-group={@t.number}
+        data-viewer-type="video"
+        data-viewer-src={@t.video.src}
+        data-viewer-poster={@t.video.poster}
+        data-viewer-alt={@t.video.alt}
+        aria-label="Open video full size"
+      >
+        <.icon name="hero-arrows-pointing-out" class="size-5" />
+      </button>
+    </div>
+    """
+  end
+
+  @doc """
+  The full-size viewer for a Thought's photos and video, like Bluesky's.
+
+  Render it once on a page. Clicking any `[data-viewer-src]` button opens it.
+  Arrow keys and the side buttons move between photos of the same Thought,
+  and Esc, the close button or a click outside the photo closes it.
+  """
+  def thought_viewer(assigns) do
+    ~H"""
+    <dialog
+      id="thought-viewer"
+      class="thought-viewer"
+      phx-hook=".ThoughtViewer"
+      phx-update="ignore"
+      aria-label="Photo viewer"
     >
-    </video>
+      <button type="button" class="thought-viewer-close" data-close aria-label="Close">
+        <.icon name="hero-x-mark" class="size-6" />
+      </button>
+      <button type="button" class="thought-viewer-prev" data-prev aria-label="Previous photo">
+        <.icon name="hero-chevron-left" class="size-6" />
+      </button>
+      <figure>
+        <img data-image alt="" />
+        <video data-video controls playsinline></video>
+        <figcaption data-caption></figcaption>
+      </figure>
+      <button type="button" class="thought-viewer-next" data-next aria-label="Next photo">
+        <.icon name="hero-chevron-right" class="size-6" />
+      </button>
+    </dialog>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".ThoughtViewer">
+      // Placeholder alt text from the backfill isn't worth a caption.
+      const PLACEHOLDERS = ["Photo posted to Bluesky", "Video posted to Bluesky"];
+
+      export default {
+        mounted() {
+          this.image = this.el.querySelector("[data-image]");
+          this.video = this.el.querySelector("[data-video]");
+          this.caption = this.el.querySelector("[data-caption]");
+
+          this.onClick = (e) => {
+            const trigger = e.target.closest("[data-viewer-src]");
+            if (trigger) this.open(trigger);
+          };
+          document.addEventListener("click", this.onClick);
+
+          this.el.addEventListener("click", (e) => {
+            if (e.target.closest("[data-close]") || e.target === this.el) this.el.close();
+            if (e.target.closest("[data-prev]")) this.step(-1);
+            if (e.target.closest("[data-next]")) this.step(1);
+          });
+          this.el.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowLeft") this.step(-1);
+            if (e.key === "ArrowRight") this.step(1);
+          });
+          this.el.addEventListener("close", () => {
+            this.video.pause();
+            this.video.removeAttribute("src");
+            this.video.load();
+            document.documentElement.classList.remove("thought-viewer-open");
+          });
+        },
+
+        destroyed() {
+          document.removeEventListener("click", this.onClick);
+        },
+
+        open(trigger) {
+          // Pages render a second, hidden look for the fantastic theme, so
+          // only count photos that are on screen.
+          this.items = [...document.querySelectorAll(
+            `[data-viewer-group="${trigger.dataset.viewerGroup}"]`
+          )].filter((el) => el.offsetParent !== null);
+          this.index = Math.max(this.items.indexOf(trigger), 0);
+          this.show();
+          document.documentElement.classList.add("thought-viewer-open");
+          if (!this.el.open) this.el.showModal();
+
+          // A video opened from the page carries on from where it was.
+          const inline = trigger.closest(".thought-video")?.querySelector("video");
+          if (inline && trigger.dataset.viewerType === "video") {
+            this.video.currentTime = inline.currentTime;
+            if (!inline.paused) { inline.pause(); this.video.play(); }
+          }
+        },
+
+        step(by) {
+          if (!this.items || this.items.length < 2) return;
+          this.index = (this.index + by + this.items.length) % this.items.length;
+          this.show();
+        },
+
+        show() {
+          const item = this.items[this.index].dataset;
+          const isVideo = item.viewerType === "video";
+          const alt = item.viewerAlt || "";
+
+          this.image.hidden = isVideo;
+          this.video.hidden = !isVideo;
+          if (isVideo) {
+            this.image.removeAttribute("src");
+            this.video.src = item.viewerSrc;
+            this.video.poster = item.viewerPoster || "";
+            this.video.setAttribute("aria-label", alt);
+          } else {
+            this.video.pause();
+            this.image.src = item.viewerSrc;
+            this.image.alt = alt;
+          }
+          this.caption.textContent = PLACEHOLDERS.includes(alt) ? "" : alt;
+          this.el.classList.toggle("has-many", this.items.length > 1);
+        }
+      };
+    </script>
     """
   end
 
