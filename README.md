@@ -11,6 +11,24 @@ Brilliant Fantastic is the personal website of Jamie Wright. It features a dual-
 
 ## INSTALLATION
 
+* Set up your local environment with [direnv](https://direnv.net)
+
+```
+brew install direnv
+```
+
+Hook it into your shell once, following [direnv's setup](https://direnv.net/docs/hook.html)
+(for zsh, add `eval "$(direnv hook zsh)"` to `~/.zshrc`). Then copy the example and fill in
+the values you need:
+
+```
+cp .envrc.example .envrc
+direnv allow
+```
+
+`.envrc` is gitignored, so real values stay on your machine. Run `direnv allow` again after
+editing it.
+
 * Install the dependencies
 
 ```
@@ -40,8 +58,17 @@ lsof -nP -iTCP:5432 -sTCP:LISTEN
 ```
 
 Note that an unprivileged `lsof` will not list a container's listener, so check both.
-Export `DATABASE_PORT` in your shell profile to avoid prefixing every command. CI runs Postgres
+Set `DATABASE_PORT` in your `.envrc` to avoid prefixing every command. CI runs Postgres
 on 5432, which is why the default stays as it is.
+
+* Load the Thoughts backfill (Jamie's Bluesky posts that Thoughts launch with)
+
+```
+mix ecto.migrate
+mix run priv/repo/seeds.exs
+```
+
+It's safe to run again.
 
 * Start the Phoenix server
 
@@ -69,17 +96,36 @@ mix precommit
 
 This runs compilation with warnings as errors, dependency audit, formatting, and tests.
 
+## MEDIA
+
+Thoughts' photos and videos are stored by key (such as `thoughts/62-1.webp`) and served from
+`config :bf, :media_url`: the public Tigris bucket `media.bf.lol`, at
+[media.bf.lol](https://media.bf.lol) (a custom domain, through a CNAME at DNSimple).
+
+To upload new media files, put them under `priv/static/media` (gitignored) at their key, set
+`TIGRIS_ACCESS_KEY_ID` and `TIGRIS_SECRET_ACCESS_KEY` in your `.envrc`, and run:
+
+```
+mix bf.media.upload --dry-run   # lists what would be uploaded
+mix bf.media.upload
+```
+
+Files already in the bucket are skipped. Run `mix help bf.media.upload` for the options.
+
 ## DEPLOYMENT
 
 This application is deployed to [Gigalixir](https://gigalixir.com) using buildpacks.
 
-The application is automatically deployed to production when code is merged into the `main` branch. CI must pass before deployment is triggered.
+The application is automatically deployed to production when code is merged into the `main` branch. CI must pass before deployment is triggered. Once every pod runs the new release, the deploy runs any pending migrations with `gigalixir ps:migrate`.
+
+That step SSHes into the running pod, so the repository needs a `GIGALIXIR_SSH_PRIVATE_KEY` secret whose public key is registered with `gigalixir account:ssh_keys:add`.
 
 The production application lives at https://bf.lol.
 
 ### Services used
 
 * [Gigalixir](https://gigalixir.com) for hosting
+* [Tigris](https://www.tigrisdata.com) for Thoughts' photos and videos
 * [Resend](https://resend.com) for transactional email
 * [Tailwind CSS](https://tailwindcss.com) for styling
 

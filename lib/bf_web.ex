@@ -18,7 +18,7 @@ defmodule BrilliantFantasticWeb do
   """
 
   def static_paths,
-    do: ~w(assets fonts images videos apple-touch-icon.png favicon.ico robots.txt)
+    do: ~w(assets fonts images apple-touch-icon.png favicon.ico robots.txt)
 
   def router do
     quote do

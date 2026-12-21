@@ -11,7 +11,7 @@ defmodule BrilliantFantasticWeb.ThoughtLive.Show do
 
   def handle_params(%{"number" => number}, _uri, socket) do
     case Integer.parse(number) do
-      {number, ""} -> assign_thought(socket, Thoughts.get(number))
+      {number, ""} -> assign_thought(socket, Thoughts.get_by_number(number))
       _ -> assign_thought(socket, nil)
     end
   end
@@ -29,10 +29,14 @@ defmodule BrilliantFantasticWeb.ThoughtLive.Show do
     {:noreply,
      socket
      |> assign(:thought, thought)
+     |> assign(:chain, Thoughts.chain(thought))
+     |> assign(:next, Thoughts.follow_up(thought))
+     |> assign(:newer, Thoughts.newer(thought))
+     |> assign(:older, Thoughts.older(thought))
      |> assign(:page_title, excerpt(thought))
      |> assign(:page_description, excerpt(thought))
      |> assign(:page_url_path, thought_path(thought))
-     |> assign(:page_image, image && image.src)
+     |> assign(:page_image, image && BrilliantFantastic.Media.url(image.key))
      |> assign(:page_image_alt, image && image.alt)}
   end
 
@@ -41,9 +45,11 @@ defmodule BrilliantFantasticWeb.ThoughtLive.Show do
     <Layouts.nav_menu />
     <.view_switcher />
     <.by_view>
-      <:logbook><.logbook_show thought={@thought} /></:logbook>
-      <:billboard><.billboard_show thought={@thought} /></:billboard>
-      <:pinboard><.pinboard_show thought={@thought} /></:pinboard>
+      <:logbook><.logbook_show thought={@thought} chain={@chain} /></:logbook>
+      <:billboard>
+        <.billboard_show thought={@thought} next={@next} newer={@newer} older={@older} />
+      </:billboard>
+      <:pinboard><.pinboard_show thought={@thought} chain={@chain} /></:pinboard>
     </.by_view>
     <.thought_viewer />
     """

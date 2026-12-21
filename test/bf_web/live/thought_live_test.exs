@@ -3,7 +3,12 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias BrilliantFantastic.Thoughts
+  alias BrilliantFantastic.{Media, Thoughts}
+
+  setup do
+    {:ok, _count} = Thoughts.import_backfill()
+    :ok
+  end
 
   describe "ThoughtLive.Index" do
     test "renders the Logbook, with links to each Thought", %{conn: conn} do
@@ -29,7 +34,7 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
 
   describe "ThoughtLive.Show" do
     test "renders a Thought with its chain and Echo links", %{conn: conn} do
-      [first, second | _] = Enum.find(Thoughts.chains(), &(length(&1) > 1))
+      [first, second | _] = Enum.find(Thoughts.chains(Thoughts.list()), &(length(&1) > 1))
       {:ok, view, _html} = live(conn, ~p"/thoughts/#{second.number}")
       assert has_element?(view, "#thought-logbook .logbook-entry.is-current")
       assert has_element?(view, "#thought-logbook a[href='/thoughts/#{first.number}']")
@@ -45,12 +50,12 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
     test "shows a link's preview in place of the link it ends with", %{conn: conn} do
       thought =
         Enum.find(Thoughts.list(), fn t ->
-          t.link_card && t.link_card[:image] && String.ends_with?(t.body, t.link_card.url)
+          t.link_card && t.link_card.image_key && String.ends_with?(t.body, t.link_card.url)
         end)
 
       {:ok, view, _html} = live(conn, ~p"/thoughts/#{thought.number}")
       card = "#thought-logbook a.link-card[href='#{thought.link_card.url}']"
-      assert has_element?(view, card <> " img[src='#{thought.link_card.image}']")
+      assert has_element?(view, card <> " img[src='#{Media.url(thought.link_card.image_key)}']")
 
       refute has_element?(
                view,
@@ -61,14 +66,18 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
     test "plays a backfilled video inline", %{conn: conn} do
       thought = Enum.find(Thoughts.list(), & &1.video)
       {:ok, view, _html} = live(conn, ~p"/thoughts/#{thought.number}")
-      assert has_element?(view, "#thought-logbook video[src='#{thought.video.src}'][controls]")
+
+      assert has_element?(
+               view,
+               "#thought-logbook video[src='#{Media.url(thought.video.key)}'][controls]"
+             )
     end
 
     test "shows the post a quote post quotes", %{conn: conn} do
       thought = Enum.find(Thoughts.list(), & &1.quote)
       {:ok, view, _html} = live(conn, ~p"/thoughts/#{thought.number}")
       card = "#thought-logbook a.quote-card[href='#{thought.quote.url}']"
-      assert has_element?(view, card <> " img[src='#{thought.quote.avatar}']")
+      assert has_element?(view, card <> " img[src='#{Media.url(thought.quote.avatar_key)}']")
       refute has_element?(view, "#thought-logbook .thought-body a[href*='bsky.app']")
     end
 
@@ -80,7 +89,7 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
 
       assert has_element?(
                view,
-               "#thought-logbook button.thought-zoom[data-viewer-src='#{image.src}']"
+               "#thought-logbook button.thought-zoom[data-viewer-src='#{Media.url(image.key)}']"
              )
 
       video = Enum.find(Thoughts.list(), & &1.video)

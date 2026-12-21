@@ -18,7 +18,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   """
   use BrilliantFantasticWeb, :html
 
-  alias BrilliantFantastic.Thoughts
+  alias BrilliantFantastic.Media
 
   @doc """
   Renders each view in a wrapper that CSS shows or hides. Billboard and
@@ -84,7 +84,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
           <.link navigate={thought_path(t)} class="thought-meta">{day(t.published_at)}</.link>
           <div>
             <p class="thought-clamp">{excerpt(t)}</p>
-            <img :for={image <- Enum.take(t.images, 1)} src={image.src} alt={image.alt} />
+            <img :for={image <- Enum.take(t.images, 1)} src={media_url(image.key)} alt={image.alt} />
             <img :if={t.images == [] && preview_image(t)} src={preview_image(t)} alt="" />
           </div>
         </li>
@@ -112,10 +112,9 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   end
 
   attr :thought, :map, required: true
+  attr :chain, :list, required: true, doc: "the Thought's chain of follow-ups, oldest first"
 
   def logbook_show(assigns) do
-    assigns = assign(assigns, :chain, Thoughts.chain(assigns.thought))
-
     ~H"""
     <section id="thought-logbook" class="thoughts logbook logbook-show">
       <.link navigate={~p"/thoughts"} class="thought-more">&larr; All thoughts</.link>
@@ -195,17 +194,11 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   end
 
   attr :thought, :map, required: true
+  attr :next, :map, default: nil, doc: "the Thought that follows up on this one"
+  attr :newer, :map, default: nil
+  attr :older, :map, default: nil
 
   def billboard_show(assigns) do
-    t = assigns.thought
-
-    assigns =
-      assign(assigns,
-        next: Thoughts.follow_up(t),
-        newer: Thoughts.newer(t),
-        older: Thoughts.older(t)
-      )
-
     ~H"""
     <section id="thought-billboard" class="thoughts billboard billboard-show">
       <.billboard_band t={@thought} tone={1} full />
@@ -227,7 +220,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   attr :full, :boolean, default: false
 
   defp billboard_band(assigns) do
-    assigns = assign(assigns, :before, assigns.t.follows && Thoughts.get(assigns.t.follows))
+    assigns = assign(assigns, :before, loaded(assigns.t.follows))
 
     ~H"""
     <article class={[
@@ -290,10 +283,9 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   end
 
   attr :thought, :map, required: true
+  attr :chain, :list, required: true, doc: "the Thought's chain of follow-ups, oldest first"
 
   def pinboard_show(assigns) do
-    assigns = assign(assigns, :chain, Thoughts.chain(assigns.thought))
-
     ~H"""
     <section id="thought-pinboard" class="thoughts pinboard pinboard-show">
       <aside>
@@ -344,9 +336,9 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
         @count > 1 && "is-stack"
       ]}
     >
-      <img :for={image <- Enum.take(@t.images, 1)} src={image.src} alt={image.alt} />
+      <img :for={image <- Enum.take(@t.images, 1)} src={media_url(image.key)} alt={image.alt} />
       <span :if={@t.video} class="pinboard-video">
-        <img src={@t.video.poster} alt={@t.video.alt} />
+        <img src={media_url(@t.video.poster_key)} alt={@t.video.alt} />
         <.icon name="hero-play-solid" class="size-6" />
       </span>
       <img :if={@t.images == [] && !@t.video && card_image(@t)} src={card_image(@t)} alt="" />
@@ -408,11 +400,11 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
         class="thought-zoom"
         data-viewer-group={@t.number}
         data-viewer-type="image"
-        data-viewer-src={image.src}
+        data-viewer-src={media_url(image.key)}
         data-viewer-alt={image.alt}
         aria-label={"Open photo full size: #{image.alt}"}
       >
-        <img src={image.src} alt={image.alt} />
+        <img src={media_url(image.key)} alt={image.alt} />
       </button>
     </div>
     """
@@ -426,8 +418,8 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
     ~H"""
     <div :if={@t.video} class="thought-video">
       <video
-        src={@t.video.src}
-        poster={@t.video.poster}
+        src={media_url(@t.video.key)}
+        poster={media_url(@t.video.poster_key)}
         aria-label={@t.video.alt}
         controls
         playsinline
@@ -439,8 +431,8 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
         class="thought-video-expand"
         data-viewer-group={@t.number}
         data-viewer-type="video"
-        data-viewer-src={@t.video.src}
-        data-viewer-poster={@t.video.poster}
+        data-viewer-src={media_url(@t.video.key)}
+        data-viewer-poster={media_url(@t.video.poster_key)}
         data-viewer-alt={@t.video.alt}
         aria-label="Open video full size"
       >
@@ -599,14 +591,14 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
     <a :if={@t.quote} href={@t.quote.url} class="quote-card" {link_attrs(@t.quote.url)}>
       <.new_tab_note url={@t.quote.url} />
       <span class="quote-card-author">
-        <img :if={@t.quote[:avatar]} src={@t.quote.avatar} alt="" />
+        <img :if={@t.quote.avatar_key} src={media_url(@t.quote.avatar_key)} alt="" />
         <strong>{@t.quote.name}</strong>
         <span>@{@t.quote.handle} · {day(@t.quote.published_at)}</span>
       </span>
       <span :if={@t.quote.text != ""} class="quote-card-text">{plain_text(@t.quote.text)}</span>
       <span :if={quote_image(@t)} class="quote-card-image">
         <img src={quote_image(@t)} alt={@t.quote.image_alt} />
-        <.icon :if={@t.quote[:video]} name="hero-play-solid" class="size-8" />
+        <.icon :if={@t.quote.video} name="hero-play-solid" class="size-8" />
       </span>
     </a>
     """
@@ -697,14 +689,19 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
     host not in [nil, "bf.lol", "www.bf.lol", BrilliantFantasticWeb.Endpoint.host()]
   end
 
-  defp card_image(%{link_card: %{image: image}}), do: image
+  defp card_image(%{link_card: %{image_key: key}}), do: media_url(key)
   defp card_image(_), do: nil
 
-  defp quote_image(%{quote: %{image: image}}), do: image
+  defp quote_image(%{quote: %{image_key: key}}), do: media_url(key)
   defp quote_image(_), do: nil
 
-  defp preview_image(%{video: %{poster: poster}}), do: poster
+  defp preview_image(%{video: %{poster_key: key}}), do: media_url(key)
   defp preview_image(t), do: card_image(t) || quote_image(t)
+
+  defp media_url(key), do: Media.url(key)
+
+  defp loaded(%Ecto.Association.NotLoaded{}), do: nil
+  defp loaded(value), do: value
 
   defp paragraphs(body), do: String.split(body, ~r/\n\s*\n/, trim: true)
 

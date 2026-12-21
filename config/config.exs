@@ -19,7 +19,10 @@ config :bf,
   available_for_hire: false,
   # Thoughts pages are routed only where this is true. Storage isn't built
   # yet, so production keeps it off until Thoughts launch.
-  thoughts_enabled: false
+  thoughts_enabled: false,
+  media_url: "https://media.bf.lol",
+  media_bucket: "media.bf.lol",
+  media_endpoint: "https://t3.storage.dev"
 
 # Configure the endpoint
 config :bf, BrilliantFantasticWeb.Endpoint,

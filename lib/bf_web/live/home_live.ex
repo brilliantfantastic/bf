@@ -58,8 +58,7 @@ defmodule BrilliantFantasticWeb.HomeLive do
       |> assign(:featured_post, List.first(posts))
       |> assign(:recent_posts, Enum.drop(posts, 1))
       |> assign(:direction, direction)
-      |> assign(:thoughts, if(Thoughts.enabled?(), do: Thoughts.recent(6), else: []))
-      |> assign(:thought_chains, if(Thoughts.enabled?(), do: Thoughts.chains(), else: []))
+      |> assign_thoughts()
       |> assign_photos_and_treatment()
       |> assign(:form, to_form(ContactForm.changeset(prefill_contact(params))))
       |> assign(:contact_submitted, false)
@@ -104,6 +103,19 @@ defmodule BrilliantFantasticWeb.HomeLive do
 
       {:error, changeset} ->
         {:noreply, assign(socket, form: to_form(changeset))}
+    end
+  end
+
+  # Thoughts are only shown where they're enabled (see BrilliantFantastic.Thoughts).
+  defp assign_thoughts(socket) do
+    if Thoughts.enabled?() do
+      thoughts = Thoughts.list()
+
+      socket
+      |> assign(:thoughts, Enum.take(thoughts, 6))
+      |> assign(:thought_chains, Thoughts.chains(thoughts))
+    else
+      socket |> assign(:thoughts, []) |> assign(:thought_chains, [])
     end
   end
 
