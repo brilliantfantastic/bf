@@ -4085,7 +4085,7 @@ div:hover > .nav-available-sign {
 .pinboard-link .pinboard-quote { font: inherit; font-weight: normal; opacity: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .link-card, .quote-card { transition: none; } }
 
-/* Videos from backfilled Bluesky posts play inline */
+/* Thoughts' videos play inline */
 .thought-video { position: relative; max-width: 38rem; margin-top: 1.25rem; }
 .thought-video video { display: block; width: 100%; max-height: 34rem; background: #000; border-radius: var(--radius); }
 .thought-video-expand { position: absolute; top: 0.6rem; right: 0.6rem; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: #000a; color: #fff; cursor: zoom-in; transition: background 150ms; }
