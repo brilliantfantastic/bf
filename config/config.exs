@@ -20,10 +20,10 @@ config :bf,
   # Thoughts pages are routed only where this is true. Storage isn't built
   # yet, so production keeps it off until Thoughts launch.
   thoughts_enabled: false,
-  # Where Thoughts' photos and videos are served from (BrilliantFantastic.Media).
-  # `/media` serves priv/static/media. Point it at the media bucket's domain
-  # once the files are uploaded with `mix bf.media.upload`.
-  media_url: "/media",
+  # Where Thoughts' photos and videos are served from (BrilliantFantastic.Media):
+  # the public Tigris bucket, at its custom domain. `mix bf.media.upload` puts
+  # files there.
+  media_url: "https://media.bf.lol",
   # The media bucket, for `mix bf.media.upload`. Tigris speaks the S3 API.
   media_bucket: "media.bf.lol",
   media_endpoint: "https://t3.storage.dev"

@@ -3,16 +3,14 @@ defmodule Mix.Tasks.Bf.Media.Upload do
 
   @moduledoc """
   Uploads every file under `priv/static/media` to the media bucket on Tigris,
-  at the same key it's served at locally (`thoughts/62-1.webp` and so on).
-  Files already in the bucket are skipped.
+  at its path there as the key (`thoughts/62-1.webp` and so on). Files
+  already in the bucket are skipped. `priv/static/media` is gitignored: put
+  new files there to upload them, not to commit them.
 
       TIGRIS_ACCESS_KEY_ID=... TIGRIS_SECRET_ACCESS_KEY=... mix bf.media.upload
 
   The access key comes from the environment and is never stored. The bucket
   and endpoint come from `config :bf, :media_bucket` and `:media_endpoint`.
-
-  Once the files are up, point `config :bf, :media_url` at the bucket's
-  domain, and the files can leave `priv/static/media`.
 
   ## Options
 

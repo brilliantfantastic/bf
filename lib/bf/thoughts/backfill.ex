@@ -10,8 +10,8 @@ defmodule BrilliantFantastic.Thoughts.Backfill do
   a quote post carries the post it quotes. A link's preview is the link card
   Bluesky made for the post.
 
-  Media is referred to by key. The files were copied from Bluesky into
-  `priv/static/media/`, and from there to the media bucket.
+  Media is referred to by key. The files were copied from Bluesky to the
+  media bucket (see `BrilliantFantastic.Media`).
   """
 
   @doc "The backfilled Thoughts' attributes, newest first."
