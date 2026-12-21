@@ -3,6 +3,7 @@ defmodule Mix.Tasks.Bf.Media.UploadTest do
   use ExUnit.Case, async: false
 
   alias BrilliantFantastic.Media.Tigris
+  alias Mix.Tasks.Bf.Media.Upload
 
   @moduletag :tmp_dir
 
@@ -43,7 +44,7 @@ defmodule Mix.Tasks.Bf.Media.UploadTest do
     end)
 
     Req.Test.allow(Tigris, self(), self())
-    Mix.Tasks.Bf.Media.Upload.run(["--source", dir])
+    Upload.run(["--source", dir])
 
     assert_received {:put, "/media.bf.lol/thoughts/1-1.webp", ["image/webp"], "new photo"}
     refute_received {:put, "/media.bf.lol/thoughts/avatars/a.webp", _, _}
@@ -54,7 +55,7 @@ defmodule Mix.Tasks.Bf.Media.UploadTest do
     System.delete_env("TIGRIS_ACCESS_KEY_ID")
 
     assert_raise Mix.Error, ~r/TIGRIS_ACCESS_KEY_ID/, fn ->
-      Mix.Tasks.Bf.Media.Upload.run(["--source", dir])
+      Upload.run(["--source", dir])
     end
   end
 end

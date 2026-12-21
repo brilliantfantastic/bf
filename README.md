@@ -116,7 +116,9 @@ Files already in the bucket are skipped. Run `mix help bf.media.upload` for the 
 
 This application is deployed to [Gigalixir](https://gigalixir.com) using buildpacks.
 
-The application is automatically deployed to production when code is merged into the `main` branch. CI must pass before deployment is triggered.
+The application is automatically deployed to production when code is merged into the `main` branch. CI must pass before deployment is triggered. Once every pod runs the new release, the deploy runs any pending migrations with `gigalixir ps:migrate`.
+
+That step SSHes into the running pod, so the repository needs a `GIGALIXIR_SSH_PRIVATE_KEY` secret whose public key is registered with `gigalixir account:ssh_keys:add`.
 
 The production application lives at https://bf.lol.
 
