@@ -3962,7 +3962,8 @@ div:hover > .nav-available-sign {
 .logbook > * { max-width: 56rem; margin-inline: auto; display: block; }
 .logbook h1 { font-size: 3rem; margin-bottom: 3rem; }
 .logbook-row { padding: 2.25rem 0; border-top: 1px solid var(--line); }
-.logbook-date { margin-bottom: 1rem; }
+.logbook-date { display: block; width: fit-content; margin-bottom: 1rem; }
+.logbook-date:hover { color: var(--hot); }
 .logbook .thought-body { font-family: var(--reading); font-size: 1.125rem; line-height: 1.65; max-width: 38rem; }
 .logbook .thought-images { margin-top: 1.25rem; max-width: 38rem; }
 .thought-foot { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-top: 1rem; opacity: 0.75; }

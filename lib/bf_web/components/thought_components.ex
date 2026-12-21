@@ -73,7 +73,9 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
     <section id="thoughts-logbook" class="thoughts logbook">
       <h1 class="font-display">Thoughts</h1>
       <article :for={chain <- @chains} class="logbook-row">
-        <p class="logbook-date thought-meta">{day(List.last(chain).published_at)}</p>
+        <.link navigate={thought_path(List.last(chain))} class="logbook-date thought-meta">
+          {day(List.last(chain).published_at)}
+        </.link>
         <div class={[length(chain) > 1 && "logbook-chain"]}>
           <.logbook_entry :for={t <- chain} t={t} chained={length(chain) > 1} />
         </div>
