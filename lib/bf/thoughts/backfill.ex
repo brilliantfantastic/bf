@@ -1,21 +1,23 @@
-defmodule BrilliantFantastic.Thoughts.Samples do
+defmodule BrilliantFantastic.Thoughts.Backfill do
   @moduledoc """
-  Jamie's Bluesky posts from May to December 2026, standing in for Thoughts
-  until they can be stored.
+  Jamie's Bluesky posts from May to December 2026. They launch as the first
+  Thoughts, a backfill, and are served from here until Thoughts are stored.
 
   Generated once from Bluesky's public API for `bf.lol`, keeping Jamie's own
   posts and leaving out reposts and replies to other people. A reply to one
-  of Jamie's own posts becomes a follow-up. Shortened links have their full address put
-  back, a quote post links to the post it quotes, and a video shows its
-  thumbnail. A link's preview is the link card Bluesky made for the post.
-  Photos and card images were copied from Bluesky into
-  `priv/static/images/thoughts/`. Only routed where `:thoughts_enabled`
-  is set, never in production.
+  of Jamie's own posts becomes a follow-up. Shortened links have their full
+  address put back, and a quote post links to the post it quotes. A link's
+  preview is the link card Bluesky made for the post.
+
+  Photos and link card images were copied from Bluesky into
+  `priv/static/images/thoughts/`, and the original videos into
+  `priv/static/videos/thoughts/`. The pages are only routed where
+  `:thoughts_enabled` is set, which production leaves off for now.
   """
 
   alias BrilliantFantastic.Thoughts.Thought
 
-  @doc "All sample Thoughts, newest first."
+  @doc "All backfilled Thoughts, newest first."
   @spec all() :: [Thought.t()]
   def all do
     [
@@ -89,12 +91,11 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-11-03 05:00:49],
         body:
           "A little movie trick in #slack with, well, moving pictures over several `views.publish` API calls.",
-        images: [
-          %{
-            src: "/images/thoughts/61-1.webp",
-            alt: "An MP4 of the Tatsu App Home empty state which displays a movie effect."
-          }
-        ],
+        video: %{
+          src: "/videos/thoughts/61.mp4",
+          poster: "/images/thoughts/61-1.webp",
+          alt: "An MP4 of the Tatsu App Home empty state which displays a movie effect."
+        },
         echoes: [bluesky("3mzf2mqf4f22k")]
       },
       %Thought{
@@ -265,9 +266,11 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         number: 45,
         published_at: ~N[2026-09-14 13:48:00],
         body: "The @cosmdetroit.bsky.social is worth it.",
-        images: [
-          %{src: "/images/thoughts/45-1.webp", alt: "Watching OSU/TX game at Cosm Detroit "}
-        ],
+        video: %{
+          src: "/videos/thoughts/45.mp4",
+          poster: "/images/thoughts/45-1.webp",
+          alt: "Watching OSU/TX game at Cosm Detroit "
+        },
         echoes: [bluesky("3mviaretl3k2q")]
       },
       %Thought{
@@ -469,7 +472,11 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-07-15 05:03:28],
         body:
           "You should watch Murder 101 on Prime. \n\nA story about this absolute legend of what modern education could look like disguised as a true crime documentary.",
-        images: [%{src: "/images/thoughts/26-1.webp", alt: "Photo posted to Bluesky"}],
+        video: %{
+          src: "/videos/thoughts/26.mp4",
+          poster: "/images/thoughts/26-1.webp",
+          alt: "Video posted to Bluesky"
+        },
         echoes: [bluesky("3mqnwzcanac2w")]
       },
       %Thought{
@@ -675,14 +682,22 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-05-14 19:42:30],
         body:
           "I am sorry, did I drop two dope-ass websites this week? I may have. \n\nCheck out my little passion project Mixtape, at https://tape.mx",
-        images: [%{src: "/images/thoughts/8-1.webp", alt: "Photo posted to Bluesky"}],
+        video: %{
+          src: "/videos/thoughts/8.mp4",
+          poster: "/images/thoughts/8-1.webp",
+          alt: "Video posted to Bluesky"
+        },
         echoes: [bluesky("3mltl7zvsp22g")]
       },
       %Thought{
         number: 7,
         published_at: ~N[2026-05-12 19:54:50],
         body: "New website just dropped.\n\nhttps://bf.lol",
-        images: [%{src: "/images/thoughts/7-1.webp", alt: "Photo posted to Bluesky"}],
+        video: %{
+          src: "/videos/thoughts/7.mp4",
+          poster: "/images/thoughts/7-1.webp",
+          alt: "Video posted to Bluesky"
+        },
         echoes: [bluesky("3mlokyawjg22x")]
       },
       %Thought{

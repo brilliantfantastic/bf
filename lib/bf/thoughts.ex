@@ -2,11 +2,12 @@ defmodule BrilliantFantastic.Thoughts do
   @moduledoc """
   Thoughts: short messages by Jamie whose copy of record lives on the site.
 
-  Storage isn't built yet, so this serves `BrilliantFantastic.Thoughts.Samples`.
+  Storage isn't built yet, so this serves the backfill of Jamie's Bluesky posts,
+  `BrilliantFantastic.Thoughts.Backfill`, which is what Thoughts launch with.
   The pages are only routed where `config :bf, :thoughts_enabled` is true.
   """
 
-  alias BrilliantFantastic.Thoughts.{Samples, Thought}
+  alias BrilliantFantastic.Thoughts.{Backfill, Thought}
 
   @doc "Whether the Thoughts pages are on. Off in production until storage exists."
   @spec enabled?() :: boolean()
@@ -14,7 +15,7 @@ defmodule BrilliantFantastic.Thoughts do
 
   @doc "All published Thoughts, newest first."
   @spec list() :: [Thought.t()]
-  def list, do: Samples.all()
+  def list, do: Backfill.all()
 
   @doc "The newest `count` Thoughts."
   @spec recent(non_neg_integer()) :: [Thought.t()]

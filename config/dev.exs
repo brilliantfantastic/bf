@@ -72,7 +72,7 @@ config :bf, BrilliantFantasticWeb.Endpoint,
 # Enable dev routes for dashboard and mailbox
 config :bf, dev_routes: true
 
-# Show the Thoughts pages, with sample Thoughts
+# Show the Thoughts pages, with the backfill of Bluesky posts
 config :bf, thoughts_enabled: true
 
 # Do not include metadata nor timestamps in development logs

@@ -51,6 +51,12 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
              )
     end
 
+    test "plays a backfilled video inline", %{conn: conn} do
+      thought = Enum.find(Thoughts.list(), & &1.video)
+      {:ok, view, _html} = live(conn, ~p"/thoughts/#{thought.number}")
+      assert has_element?(view, "#thought-logbook video[src='#{thought.video.src}'][controls]")
+    end
+
     test "redirects to the stream for a missing Thought", %{conn: conn} do
       assert {:error, {:live_redirect, %{to: "/thoughts"}}} = live(conn, ~p"/thoughts/9999")
       assert {:error, {:live_redirect, %{to: "/thoughts"}}} = live(conn, ~p"/thoughts/nope")

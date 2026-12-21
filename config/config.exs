@@ -18,7 +18,7 @@ config :bf,
   # Overridden at runtime by the AVAILABLE_FOR_HIRE env var.
   available_for_hire: false,
   # Thoughts pages are routed only where this is true. Storage isn't built
-  # yet and the pages show sample Thoughts, so production keeps it off.
+  # yet, so production keeps it off until Thoughts launch.
   thoughts_enabled: false
 
 # Configure the endpoint

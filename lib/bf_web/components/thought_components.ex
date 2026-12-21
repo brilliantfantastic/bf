@@ -59,7 +59,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
           <div>
             <p class="thought-clamp">{excerpt(t)}</p>
             <img :for={image <- Enum.take(t.images, 1)} src={image.src} alt={image.alt} />
-            <img :if={t.images == [] && card_image(t)} src={card_image(t)} alt="" />
+            <img :if={t.images == [] && preview_image(t)} src={preview_image(t)} alt="" />
           </div>
         </li>
       </ol>
@@ -120,6 +120,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
       <.link :if={@cut} navigate={thought_path(@t)} class="thought-more">Keep reading</.link>
       <.link_card t={@t} />
       <.thought_images t={@t} />
+      <.thought_video t={@t} />
       <p class="thought-meta thought-foot">
         <.link navigate={thought_path(@t)}>
           {if(@chained || @full, do: "#{day(@t.published_at)}, ")}{time(@t.published_at)}
@@ -202,8 +203,13 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
     assigns = assign(assigns, :before, assigns.t.follows && Thoughts.get(assigns.t.follows))
 
     ~H"""
-    <article class={["billboard-band", "billboard-tone-#{@tone}", @t.images != [] && "has-images"]}>
+    <article class={[
+      "billboard-band",
+      "billboard-tone-#{@tone}",
+      (@t.images != [] || @t.video) && "has-images"
+    ]}>
       <.thought_images t={@t} />
+      <.thought_video t={@t} />
       <div>
         <.link :if={@before} navigate={thought_path(@before)} class="billboard-before">
           <span class="thought-meta">Following up on {day(@before.published_at)}</span>
@@ -286,6 +292,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
       </aside>
       <article>
         <.thought_images t={@thought} />
+        <.thought_video t={@thought} />
         <.thought_body t={@thought} class={size(@thought)} />
         <.link_card t={@thought} />
       </article>
@@ -304,12 +311,16 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
       class={[
         "pinboard-card",
         size(@t),
-        (@t.images != [] || card_image(@t)) && "has-images",
+        (@t.images != [] || @t.video || card_image(@t)) && "has-images",
         @count > 1 && "is-stack"
       ]}
     >
       <img :for={image <- Enum.take(@t.images, 1)} src={image.src} alt={image.alt} />
-      <img :if={@t.images == [] && card_image(@t)} src={card_image(@t)} alt="" />
+      <span :if={@t.video} class="pinboard-video">
+        <img src={@t.video.poster} alt={@t.video.alt} />
+        <.icon name="hero-play-solid" class="size-6" />
+      </span>
+      <img :if={@t.images == [] && !@t.video && card_image(@t)} src={card_image(@t)} alt="" />
       <span :if={text(@t) != ""} class="pinboard-text">{plain_text(text(@t))}</span>
       <span :if={@t.link_card} class="pinboard-link">
         <span>{site(@t.link_card.url)}</span>
@@ -318,6 +329,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
       <span class="thought-meta pinboard-foot">
         <span>{day(@t.published_at)}</span>
         <span :if={length(@t.images) > 1}>{length(@t.images)} photos</span>
+        <span :if={@t.video}>Video</span>
         <span :if={@count > 1}>{@count} in this chain</span>
       </span>
     </.link>
@@ -358,6 +370,25 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
 
   attr :t, :map, required: true
 
+  # Plays inline. Nothing loads until it's played, apart from the poster.
+  defp thought_video(assigns) do
+    ~H"""
+    <video
+      :if={@t.video}
+      class="thought-video"
+      src={@t.video.src}
+      poster={@t.video.poster}
+      aria-label={@t.video.alt}
+      controls
+      playsinline
+      preload="none"
+    >
+    </video>
+    """
+  end
+
+  attr :t, :map, required: true
+
   # The preview of a link in a Thought, made from the linked page's Open Graph tags.
   defp link_card(assigns) do
     ~H"""
@@ -393,6 +424,8 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   def excerpt(thought) do
     case {text(thought), thought.link_card} do
       {"", %{title: title}} when title != "" -> title
+      {"", %{}} -> "Link from #{day(thought.published_at)}"
+      {"", _} when thought.video != nil -> "Video from #{day(thought.published_at)}"
       {"", _} -> "Photo from #{day(thought.published_at)}"
       {text, _} -> first_line(text)
     end
@@ -440,6 +473,9 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
 
   defp card_image(%{link_card: %{image: image}}), do: image
   defp card_image(_), do: nil
+
+  defp preview_image(%{video: %{poster: poster}}), do: poster
+  defp preview_image(t), do: card_image(t)
 
   defp paragraphs(body), do: String.split(body, ~r/\n\s*\n/, trim: true)
 
