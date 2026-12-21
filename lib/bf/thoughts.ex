@@ -12,7 +12,7 @@ defmodule BrilliantFantastic.Thoughts do
 
   @preloads [:echoes, :follows]
 
-  @doc "Whether the Thoughts pages are on. Off in production until launch."
+  @doc "Whether the Thoughts pages are on."
   @spec enabled?() :: boolean()
   def enabled?, do: Application.get_env(:bf, :thoughts_enabled, false)
 

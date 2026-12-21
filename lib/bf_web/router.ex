@@ -29,8 +29,7 @@ defmodule BrilliantFantasticWeb.Router do
     get "/sitemap.xml", SitemapController, :index
   end
 
-  # Thoughts can't be stored yet, so until they can these pages are only
-  # routed where `:thoughts_enabled` is set (dev and test).
+  # Thoughts pages are only routed where `:thoughts_enabled` is set.
   if Application.compile_env(:bf, :thoughts_enabled, false) do
     scope "/", BrilliantFantasticWeb do
       pipe_through :browser
