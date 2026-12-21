@@ -39,9 +39,6 @@ npm-debug.log
 # Claude Code
 .claude/
 
-# Media staged for `mix bf.media.upload`. It's served from Tigris, not the repo.
-/priv/static/media/
-
 # Local environment for direnv, with real secrets (see .envrc.example)
 .envrc
 

@@ -4,7 +4,8 @@ defmodule BrilliantFantastic.Media do
 
   Media is stored by key, such as `thoughts/62-1.webp`, and `url/1` joins
   the key to `config :bf, :media_url`: the public Tigris bucket at
-  `https://media.bf.lol`. `mix bf.media.upload` puts files there.
+  `https://media.bf.lol`. `BrilliantFantastic.Media.Bucket`
+  puts files there.
   """
 
   @doc "The public address of a media key, or nil for no key."

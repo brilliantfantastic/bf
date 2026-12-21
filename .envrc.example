@@ -8,7 +8,7 @@
 # Postgres port, if yours doesn't listen on 5432 (see README).
 # export DATABASE_PORT=5452
 
-# Tigris access key for the media bucket, used by `mix bf.media.upload`.
+# Tigris access key for the media bucket, for BrilliantFantastic.Media.Bucket.
 # Create it in the Tigris console, limited to the media.bf.lol bucket,
 # with Editor access. Only needed on machines that upload media.
 export TIGRIS_ACCESS_KEY_ID=

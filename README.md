@@ -98,16 +98,7 @@ This runs compilation with warnings as errors, dependency audit, formatting, and
 Thoughts' photos and videos are stored by key (such as `thoughts/62-1.webp`) and served from
 `config :bf, :media_url`: the public Tigris bucket `media.bf.lol`, at
 [media.bf.lol](https://media.bf.lol) (a custom domain, through a CNAME at DNSimple).
-
-To upload new media files, put them under `priv/static/media` (gitignored) at their key, set
-`TIGRIS_ACCESS_KEY_ID` and `TIGRIS_SECRET_ACCESS_KEY` in your `.envrc`, and run:
-
-```
-mix bf.media.upload --dry-run   # lists what would be uploaded
-mix bf.media.upload
-```
-
-Files already in the bucket are skipped. Run `mix help bf.media.upload` for the options.
+Browse and manage the bucket in the [Tigris console](https://console.storage.dev).
 
 ## DEPLOYMENT
 
@@ -122,7 +113,7 @@ The production application lives at https://bf.lol.
 ### Services used
 
 * [Gigalixir](https://gigalixir.com) for hosting
-* [Tigris](https://www.tigrisdata.com) for Thoughts' photos and videos
+* [Tigris](https://www.tigrisdata.com) for Thoughts' photos and videos ([console](https://console.storage.dev))
 * [Resend](https://resend.com) for transactional email
 * [Tailwind CSS](https://tailwindcss.com) for styling
 
