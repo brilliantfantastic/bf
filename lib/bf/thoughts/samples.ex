@@ -7,7 +7,8 @@ defmodule BrilliantFantastic.Thoughts.Samples do
   posts and leaving out reposts and replies to other people. A reply to one
   of Jamie's own posts becomes a follow-up. Shortened links have their full address put
   back, a quote post links to the post it quotes, and a video shows its
-  thumbnail. Photos were copied from Bluesky into
+  thumbnail. A link's preview is the link card Bluesky made for the post.
+  Photos and card images were copied from Bluesky into
   `priv/static/images/thoughts/`. Only routed where `:thoughts_enabled`
   is set, never in production.
   """
@@ -29,6 +30,12 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-12-09 01:05:56],
         body:
           "Looks dope.\n\nThat Robert is not having trouble finding work.\n\nhttps://www.youtube.com/watch?v=XR0zx5NUu-I",
+        link_card: %{
+          url: "https://www.youtube.com/watch?v=XR0zx5NUu-I",
+          title: "The Take | Official Teaser | Netflix",
+          description: "YouTube video by Netflix",
+          image: "/images/thoughts/66-card.webp"
+        },
         echoes: [bluesky("3n476bunotc2t")]
       },
       %Thought{
@@ -43,12 +50,24 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-12-01 18:30:05],
         body:
           "November playlist\n\nhttps://open.spotify.com/playlist/2BHuHeEqJCYIggahncpfau?si=85d47389224e4e38",
+        link_card: %{
+          url: "https://open.spotify.com/playlist/2BHuHeEqJCYIggahncpfau",
+          title: "November 2026 Invigorate from jwright",
+          description: "Mixtape: November 2026",
+          image: "/images/thoughts/64-card.webp"
+        },
         echoes: [bluesky("3n3muvmikap2g")]
       },
       %Thought{
         number: 63,
         published_at: ~N[2026-11-18 03:14:56],
         body: "Looks dope. I can't wait to try.\n\nhttps://www.youtube.com/watch?v=jEyNOYqQ6Jw",
+        link_card: %{
+          url: "https://www.youtube.com/watch?v=jEyNOYqQ6Jw",
+          title: "IconSwapper: An Icon Studio for Your Dock",
+          description: "YouTube video by Michael Flarup",
+          image: "/images/thoughts/63-card.webp"
+        },
         echoes: [bluesky("3n2klp7cs222a")]
       },
       %Thought{
@@ -83,6 +102,12 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-11-02 01:38:26],
         body:
           "October playlist.\n\nhttps://open.spotify.com/playlist/2rxb6iIZwliJhP7lFn2eq9?si=3ad02a710d6b47b3",
+        link_card: %{
+          url: "https://open.spotify.com/playlist/2rxb6iIZwliJhP7lFn2eq9?si=3ad02a710d6b47b3",
+          title: "October 2026 Stupor from jwright",
+          description: "Mixtape: October 2026",
+          image: "/images/thoughts/60-card.webp"
+        },
         echoes: [bluesky("3mzc6twqe3c2a")]
       },
       %Thought{
@@ -90,6 +115,13 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-10-22 04:19:16],
         body:
           "You should come to ExMex if you are interested in learning from some real hoomuns.\n\nI am speaking right after the keynote from @jeg2.me *gulp*.\n\n💰 Use promo code SmokeSignal for $50 off. 💰\n\nhttps://exmexconf.com/#tickets",
+        link_card: %{
+          url: "https://exmexconf.com/#tickets",
+          title: "ExMex 2026",
+          description:
+            "Two days. One track. All Elixir. Join us November 12-13th, 2026 in Austin, TX for an Elixir conference with a little Austin flair.",
+          image: "/images/thoughts/59-card.webp"
+        },
         echoes: [bluesky("3mygspfhvvs2f")]
       },
       %Thought{
@@ -148,6 +180,13 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-10-16 14:00:36],
         body:
           "Crazy town.\n\nhttps://m.youtube.com/watch?si=uPcOFQqtFqm1ZQZX&ref=simplebits.com&v=yOzqF7EuXN0&feature=youtu.be",
+        link_card: %{
+          url:
+            "https://m.youtube.com/watch?si=uPcOFQqtFqm1ZQZX&ref=simplebits.com&v=yOzqF7EuXN0&feature=youtu.be",
+          title: "#WYYC2026 3A Final 5th Place  - Hajime MIURA - World YoYo Contest 2026",
+          description: "YouTube video by International YoYo Federation",
+          image: "/images/thoughts/52-card.webp"
+        },
         echoes: [bluesky("3mxyqfetshs2q")]
       },
       %Thought{
@@ -162,12 +201,25 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-10-06 01:11:40],
         body:
           "What an amazing resource if you are functional-curious or if you use it everyday, quite honestly.\n\nhttps://hemanth.github.io/functional-programming-jargon",
+        link_card: %{
+          url: "https://hemanth.github.io/functional-programming-jargon",
+          title: "FP Jargon — Interactive Functional Programming Knowledge Graph",
+          description:
+            "Interactive knowledge graph exploring 69 functional programming concepts, category theory morphisms, and algebraic structures with JavaScript ES2015 examples.",
+          image: "/images/thoughts/50-card.webp"
+        },
         echoes: [bluesky("3mx6ar7qfjs2w")]
       },
       %Thought{
         number: 49,
         published_at: ~N[2026-10-06 00:29:45],
         body: "This was fascinating.\n\nhttps://www.youtube.com/watch?v=JsBZOcqZerk",
+        link_card: %{
+          url: "https://www.youtube.com/watch?v=JsBZOcqZerk",
+          title: "The Insane Real Engineering of the Nazi Enigma Machine",
+          description: "YouTube video by Veritasium",
+          image: "/images/thoughts/49-card.webp"
+        },
         echoes: [bluesky("3mx66gamcis26")]
       },
       %Thought{
@@ -175,6 +227,12 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-10-01 16:01:06],
         body:
           "September playlist.\n\nhttps://open.spotify.com/playlist/7CXPYAEfeOWCW0ZwxAgG4I?si=a9621678da3e404a",
+        link_card: %{
+          url: "https://open.spotify.com/playlist/7CXPYAEfeOWCW0ZwxAgG4I",
+          title: "September 2026 Steered from jwright",
+          description: "Mixtape: September 2026",
+          image: "/images/thoughts/48-card.webp"
+        },
         echoes: [bluesky("3mwta52gd2w2z")]
       },
       %Thought{
@@ -182,12 +240,25 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-09-17 02:53:53],
         body:
           "Even their guides are beautiful and well-thought-out.\n\nhttps://teenage.engineering/guides/ep-2350",
+        link_card: %{
+          url: "https://teenage.engineering/guides/ep-2350",
+          title: "EP–2350 fx mic",
+          description: "EP–2350 guide",
+          image: "/images/thoughts/47-card.webp"
+        },
         echoes: [bluesky("3mvonmirkl22m")]
       },
       %Thought{
         number: 46,
         published_at: ~N[2026-09-16 01:47:02],
         body: "This looks insane. Anyone wanna send me an invite?\n\nhttps://typesafe.ai/",
+        link_card: %{
+          url: "https://typesafe.ai/",
+          title: "Home - TypeSafe AI",
+          description:
+            "TypeSafe AI is an AI lab building machine-native intelligence infrastructure for automation, designed to make decisions within software. Try our first System One Model, Jev, in early access.",
+          image: "/images/thoughts/46-card.webp"
+        },
         echoes: [bluesky("3mvlzfzikwc2u")]
       },
       %Thought{
@@ -210,6 +281,13 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-09-08 17:50:45],
         body:
           "Not a bad spot to watch the big game this weekend. 💸\n\nhttps://www.cosm.com/detroit/events/ncaaf-ohio-state-texas-det-2026-09-12-1930",
+        link_card: %{
+          url: "https://www.cosm.com/detroit/events/ncaaf-ohio-state-texas-det-2026-09-12-1930",
+          title: "NCAAF: #1 Ohio State @ #5 Texas",
+          description:
+            "Be a part of the action as Ohio State takes on Texas in Shared Reality at Cosm. Experience the game like never before as you're immersed in every tackle, interception, and touchdown. [Time subject to ...",
+          image: "/images/thoughts/43-card.webp"
+        },
         echoes: [bluesky("3muzljwjies2o")]
       },
       %Thought{
@@ -217,6 +295,12 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-09-08 16:00:43],
         body:
           "Some news I am excited to share. I've been Framed!\n\nhttps://bf.lol/blog/joining-frame",
+        link_card: %{
+          url: "https://bf.lol/blog/joining-frame",
+          title: "Brilliant Fantastic // Joining Frame",
+          description: "The 'Available' sign is off. I've been Framed.",
+          image: "/images/thoughts/42-card.webp"
+        },
         echoes: [bluesky("3muzff6cd542k")]
       },
       %Thought{
@@ -230,12 +314,25 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         number: 40,
         published_at: ~N[2026-09-05 00:24:20],
         body: "So rad.\n\nhttps://www.youtube.com/watch?v=bKmDNBo21Yo",
+        link_card: %{
+          url: "https://www.youtube.com/watch?v=bKmDNBo21Yo",
+          title: "The 18-Year-Old Who DOMINATED Mountain Biking's TOUGHEST Race",
+          description: "YouTube video by Red Bull Bike",
+          image: "/images/thoughts/40-card.webp"
+        },
         echoes: [bluesky("3muq7nzrsq226")]
       },
       %Thought{
         number: 39,
         published_at: ~N[2026-09-03 15:44:41],
         body: "Catch me in Austin in November.\n\nhttps://exmexconf.com/",
+        link_card: %{
+          url: "https://exmexconf.com/",
+          title: "ExMex 2026",
+          description:
+            "Two days. One track. All Elixir. Join us November 12-13th, 2026 in Austin, TX for an Elixir conference with a little Austin flair.",
+          image: "/images/thoughts/39-card.webp"
+        },
         echoes: [bluesky("3mums5vvfyk24")]
       },
       %Thought{
@@ -243,6 +340,13 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-09-01 22:52:18],
         body:
           "New Tatsu Slack dashboard just dropped! It's niiiioce.\n\nDM me if you want to try it out.\n\nhttps://tatsu.io/changelog/new_dashboard_just_dropped",
+        link_card: %{
+          url: "https://tatsu.io/changelog/new_dashboard_just_dropped",
+          title: "Tatsu :: Kill the meeting",
+          description:
+            "Another draining meeting? Tatsu in Slack is here to help. It comes with all-new, lightning-fast, meeting-killing upgrades without leaving Slack. Avoid getting caught in another one of those 'could have been an email' meetings, or worse, creating one of those.\n",
+          image: "/images/thoughts/38-card.webp"
+        },
         echoes: [bluesky("3muij4pngmr2o")]
       },
       %Thought{
@@ -250,12 +354,25 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-09-01 22:50:19],
         body:
           "August playlist.\n\n>50 tracks in one month!?! https://tape.mx is making this easy work of this.\n\nhttps://open.spotify.com/playlist/4sz9LBMQ8lFj3rR4nQLj3v?si=fa937b858cd74234",
+        link_card: %{
+          url: "https://open.spotify.com/playlist/4sz9LBMQ8lFj3rR4nQLj3v",
+          title: "August 2026 Guileless from jwright",
+          description: "Playlist · Jamie · 24 items",
+          image: "/images/thoughts/37-card.webp"
+        },
         echoes: [bluesky("3muiiz65qru2r")]
       },
       %Thought{
         number: 36,
         published_at: ~N[2026-09-01 15:56:51],
         body: "What a fucking cool app.\n\nhttps://www.playtether.app/",
+        link_card: %{
+          url: "https://www.playtether.app/",
+          title: "Tether: a ball for boring meetings",
+          description:
+            "Drag it. Throw it. Cut it loose. Keep your hands busy while your ears stay in the room.",
+          image: "/images/thoughts/36-card.webp"
+        },
         echoes: [bluesky("3muhrvsva5s2y")]
       },
       %Thought{
@@ -263,6 +380,14 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-08-21 17:21:29],
         body:
           "Turn your boring analog bike into an e-bike with one bolt 🤣\n\nhttps://www.asus.com/accessories/bike-booster/asus-oxiis/oxiis-intelligent-bike-booster",
+        link_card: %{
+          url:
+            "https://www.asus.com/accessories/bike-booster/asus-oxiis/oxiis-intelligent-bike-booster",
+          title: "Oxiis Intelligent Bike Booster｜Bike Booster｜ASUS Global",
+          description:
+            "ASUS Oxiis E250G1 transforms any bike with 500W peak boost, 50 km eco range, app control, fast USB-C charging, and easy install now for riders",
+          image: "/images/thoughts/35-card.webp"
+        },
         echoes: [bluesky("3mtmbizwpps2p")]
       },
       %Thought{
@@ -270,6 +395,12 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-08-21 02:10:43],
         body:
           "Trying to launch a Spotify app? In this economy?\n\nhttps://bf.lol/blog/careless-spotify",
+        link_card: %{
+          url: "https://bf.lol/blog/careless-spotify",
+          title: "Brilliant Fantastic // Careless Spotify",
+          description: "Trying to launch a Spotify app? In this economy?",
+          image: "/images/thoughts/34-card.webp"
+        },
         echoes: [bluesky("3mtkomhmdec2f")]
       },
       %Thought{
@@ -311,6 +442,12 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-08-02 12:54:30],
         body:
           "July playlist.\n\nhttps://open.spotify.com/playlist/4nPyPo0K5fhm9gXPhiEgRE?si=fc3d72aba7194b27",
+        link_card: %{
+          url: "https://open.spotify.com/playlist/4nPyPo0K5fhm9gXPhiEgRE?si=fc3d72aba7194b27",
+          title: "July 2026 Occupied from jwright",
+          description: "Playlist · Jamie · 44 items",
+          image: "/images/thoughts/29-card.webp"
+        },
         echoes: [bluesky("3ms3zq4o6rk27")]
       },
       %Thought{
@@ -346,6 +483,13 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         number: 24,
         published_at: ~N[2026-07-10 01:31:05],
         body: "Could spend $1k.\n\nhttps://lostandfoundry.ca/collections/all-products",
+        link_card: %{
+          url: "https://lostandfoundry.ca/collections/all-products",
+          title: "All Products",
+          description:
+            "Authentic vintage patches featuring categories of automotive, racing, beer, alcohol, tobacco, marlboro, ferrari, farming, agriculture, heritage, cars, trucks",
+          image: "/images/thoughts/24-card.webp"
+        },
         echoes: [bluesky("3mqaysvv7nk24")]
       },
       %Thought{
@@ -353,6 +497,14 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-07-08 23:55:25],
         body:
           "I wonder if the dude from the Property Brothers did that one twin trick.\n\nhttps://deanblundell.substack.com/p/breaking-peter-thiels-secret-doomsday",
+        link_card: %{
+          url: "https://deanblundell.substack.com/p/breaking-peter-thiels-secret-doomsday",
+          title:
+            "BREAKING: Peter Thiel's \"Secret Doomsday Society\" Running Your Government Just Got Hacked, And Holy Shit.",
+          description:
+            "US Treasury Secretary and Senator, A Saudi Spy Chief, Jared Kushner, Elon Musk, And The Architect Of The Supreme Court. Doomsday Planning, Cult Building, Sex Hookup Workshops. Welcome to \"Dialog.\"",
+          image: "/images/thoughts/23-card.webp"
+        },
         echoes: [bluesky("3mq6cywtxcs27")]
       },
       %Thought{
@@ -367,6 +519,12 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-07-01 21:38:31],
         body:
           "June playlist.\n\nhttps://open.spotify.com/playlist/2E56TO27Jtkrkkh6uzG31d?si=9ec8ff641cf04f45",
+        link_card: %{
+          url: "https://open.spotify.com/playlist/2E56TO27Jtkrkkh6uzG31d?si=9ec8ff641cf04f45",
+          title: "June 2026 Disoriented from jwright",
+          description: "Playlist · Jamie · 13 items",
+          image: "/images/thoughts/21-card.webp"
+        },
         echoes: [bluesky("3mpmi3oji6c2v")]
       },
       %Thought{
@@ -374,6 +532,13 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-07-01 15:11:31],
         body:
           "Menu design going back almost 100 years.\n\nhttps://pudding.cool/2026/06/menu-collection/",
+        link_card: %{
+          url: "https://pudding.cool/2026/06/menu-collection/",
+          title: "5,000 Restaurant Menus, Years 1880-1920",
+          description:
+            "Explore the Buttolph Collection from the New York Public Library's archive of historic menus",
+          image: "/images/thoughts/20-card.webp"
+        },
         echoes: [bluesky("3mplshnwxds24")]
       },
       %Thought{
@@ -381,6 +546,12 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-06-29 16:41:17],
         body:
           "Happy iPhone release day. 19 years ago today a new brain-melting addiction was released to create a new world-wide zombie-like mutation. Designed in California.\n\nhttps://en.wikipedia.org/wiki/IPhone_(1st_generation)",
+        link_card: %{
+          url: "https://en.wikipedia.org/wiki/IPhone_(1st_generation)",
+          title: "iPhone (1st generation) - Wikipedia",
+          description: "",
+          image: "/images/thoughts/19-card.webp"
+        },
         echoes: [bluesky("3mpgwkdqaj22v")]
       },
       %Thought{
@@ -388,6 +559,12 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-06-16 15:50:13],
         body:
           "Here, @boniverwi.bsky.social sings about the time he worked as a #Ruby dev but got caught building his #Elixir side project at work.\n\nVery powerful.\n\nhttps://www.dropbox.com/scl/fi/hufq1xg1z07ih8kas910q/I-got-caught-compiling.m4a?rlkey=dlox0txdzhuzuoggrw0lin1rg&dl=0",
+        link_card: %{
+          url:
+            "https://www.dropbox.com/scl/fi/hufq1xg1z07ih8kas910q/I-got-caught-compiling.m4a?rlkey=dlox0txdzhuzuoggrw0lin1rg&dl=0",
+          title: "",
+          description: ""
+        },
         echoes: [bluesky("3mog5n3ayvk2p")]
       },
       %Thought{
@@ -395,6 +572,11 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-06-10 16:31:13],
         body:
           "Holes!\n\nWe used to program looking at holes with suites on.\n\nhttps://tangiblemediacollection.com/holes",
+        link_card: %{
+          url: "https://tangiblemediacollection.com/holes",
+          title: "Punched Media | Tangible Media: A Historical Collection",
+          description: ""
+        },
         echoes: [bluesky("3mnx54ul7jk25")]
       },
       %Thought{
@@ -402,6 +584,12 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-06-05 21:34:27],
         body:
           "This was fascinating. Hooman intelligence is the best intelligence.\n\nhttps://www.youtube.com/watch?v=E-F2QQuZZGk",
+        link_card: %{
+          url: "https://www.youtube.com/watch?v=E-F2QQuZZGk",
+          title: "The Engineering of Duct Tape",
+          description: "YouTube video by engineerguy",
+          image: "/images/thoughts/16-card.webp"
+        },
         echoes: [bluesky("3mnl3qi2joc2u")]
       },
       %Thought{
@@ -410,6 +598,7 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         follows: 14,
         body:
           "This was completely supervised by Mixtape. Sign up at https://tape.mx if you want your own. Invites starting to go out.",
+        link_card: %{url: "https://tape.mx", title: "Mixtape · Mixtape", description: ""},
         echoes: [bluesky("3mnanwz5p322s")]
       },
       %Thought{
@@ -417,6 +606,12 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-06-01 18:00:04],
         body:
           "May's playlist.\n\nhttps://open.spotify.com/playlist/3mmIhzrhjHA1xdbqqFnidw?si=992be727573a40f3",
+        link_card: %{
+          url: "https://open.spotify.com/playlist/3mmIhzrhjHA1xdbqqFnidw?si=992be727573a40f3",
+          title: "May 2026 Degradation from jwright",
+          description: "Playlist · Jamie · 36 items",
+          image: "/images/thoughts/14-card.webp"
+        },
         echoes: [bluesky("3mnanvhbvnc2s")]
       },
       %Thought{
@@ -424,6 +619,13 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-05-25 04:35:17],
         body:
           "Highly recommended. Maybe against your garage door tomorrow night. \n\nhttps://open.spotify.com/episode/74p4K97rGvSfBAvp7ARVSc?si=0fsTNeqNRrm5Ahztu39Raw",
+        link_card: %{
+          url:
+            "https://open.spotify.com/episode/74p4K97rGvSfBAvp7ARVSc?si=0fsTNeqNRrm5Ahztu39Raw",
+          title: "Lola Young (Radio 1's Big Weekend 2026)",
+          description: "Spotify video",
+          image: "/images/thoughts/13-card.webp"
+        },
         echoes: [bluesky("3mmnnnwveis2k")]
       },
       %Thought{
@@ -431,6 +633,12 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-05-22 16:00:15],
         body:
           "I found this so helpful and hopeful.\n\nRecommended if you are running a #sass & struggling with marketing (that ryhmes).\n\nhttps://www.youtube.com/watch?v=sM_wejWqKz0",
+        link_card: %{
+          url: "https://www.youtube.com/watch?v=sM_wejWqKz0",
+          title: "Why Your SaaS Has a Growth Ceiling (And How to Break It)",
+          description: "YouTube video by MicroConf",
+          image: "/images/thoughts/12-card.webp"
+        },
         echoes: [bluesky("3mmhcjy3gbk2w")]
       },
       %Thought{
@@ -501,6 +709,13 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-05-04 21:00:29],
         body:
           "This is probably my favorite workflow for coding with agents. Constant great results and so useful.\n\nIf you use Claude or Codex, install it for your next feature.\n\nhttps://github.com/Codename-Inc/spectre",
+        link_card: %{
+          url: "https://github.com/Codename-Inc/spectre",
+          title:
+            "GitHub - Codename-Inc/spectre: SPECTRE is an agentic Coding Workflow - /Scope, /Plan, /Execute, /Clean, /Test, /Rebase, /Evaluate - that uses simply step by step product development workflow to genera...",
+          description:
+            "SPECTRE is an agentic Coding Workflow - /Scope, /Plan, /Execute, /Clean, /Test, /Rebase, /Evaluate - that uses simply step by step product development workflow to generate high quality results from..."
+        },
         echoes: [bluesky("3ml2kwbeyjk2m")]
       },
       %Thought{
@@ -521,6 +736,12 @@ defmodule BrilliantFantastic.Thoughts.Samples do
         published_at: ~N[2026-05-01 14:24:09],
         body:
           "April playlist.\n\nhttps://open.spotify.com/playlist/6xMaoQMEXPvwtzH3ZV9Fga?si=a1b5ad3913104199",
+        link_card: %{
+          url: "https://open.spotify.com/playlist/6xMaoQMEXPvwtzH3ZV9Fga?si=a1b5ad3913104199",
+          title: "April 2026 Hurtled from jwright",
+          description: "",
+          image: "/images/thoughts/1-card.webp"
+        },
         echoes: [bluesky("3mksdesmekk24")]
       }
     ]

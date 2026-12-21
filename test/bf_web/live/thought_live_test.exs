@@ -35,6 +35,22 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
       assert has_element?(view, "#thought-logbook .thought-images img[alt]")
     end
 
+    test "shows a link's preview in place of the link it ends with", %{conn: conn} do
+      thought =
+        Enum.find(Thoughts.list(), fn t ->
+          t.link_card && t.link_card[:image] && String.ends_with?(t.body, t.link_card.url)
+        end)
+
+      {:ok, view, _html} = live(conn, ~p"/thoughts/#{thought.number}")
+      card = "#thought-logbook a.link-card[href='#{thought.link_card.url}']"
+      assert has_element?(view, card <> " img[src='#{thought.link_card.image}']")
+
+      refute has_element?(
+               view,
+               "#thought-logbook .thought-body a[href='#{thought.link_card.url}']"
+             )
+    end
+
     test "redirects to the stream for a missing Thought", %{conn: conn} do
       assert {:error, {:live_redirect, %{to: "/thoughts"}}} = live(conn, ~p"/thoughts/9999")
       assert {:error, {:live_redirect, %{to: "/thoughts"}}} = live(conn, ~p"/thoughts/nope")

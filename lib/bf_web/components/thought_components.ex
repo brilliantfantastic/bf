@@ -59,6 +59,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
           <div>
             <p class="thought-clamp">{excerpt(t)}</p>
             <img :for={image <- Enum.take(t.images, 1)} src={image.src} alt={image.alt} />
+            <img :if={t.images == [] && card_image(t)} src={card_image(t)} alt="" />
           </div>
         </li>
       </ol>
@@ -117,6 +118,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
     <div class={["logbook-entry", @current && "is-current"]}>
       <.thought_body t={@t} class={[@cut && "thought-clamp-long"]} />
       <.link :if={@cut} navigate={thought_path(@t)} class="thought-more">Keep reading</.link>
+      <.link_card t={@t} />
       <.thought_images t={@t} />
       <p class="thought-meta thought-foot">
         <.link navigate={thought_path(@t)}>
@@ -211,6 +213,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
           t={@t}
           class={["billboard-text", size(@t), size(@t) != "thought-size-s" && "font-display"]}
         />
+        <.link_card t={@t} />
         <p class="thought-meta thought-foot">
           <.link navigate={thought_path(@t)}>{day(@t.published_at)}</.link>
           <span :if={@full && @t.edited_at}>Edited {day(@t.edited_at)}</span>
@@ -284,6 +287,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
       <article>
         <.thought_images t={@thought} />
         <.thought_body t={@thought} class={size(@thought)} />
+        <.link_card t={@thought} />
       </article>
     </section>
     """
@@ -300,12 +304,17 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
       class={[
         "pinboard-card",
         size(@t),
-        @t.images != [] && "has-images",
+        (@t.images != [] || card_image(@t)) && "has-images",
         @count > 1 && "is-stack"
       ]}
     >
       <img :for={image <- Enum.take(@t.images, 1)} src={image.src} alt={image.alt} />
-      <span :if={@t.body != ""} class="pinboard-text">{plain_text(@t.body)}</span>
+      <img :if={@t.images == [] && card_image(@t)} src={card_image(@t)} alt="" />
+      <span :if={text(@t) != ""} class="pinboard-text">{plain_text(text(@t))}</span>
+      <span :if={@t.link_card} class="pinboard-link">
+        <span>{site(@t.link_card.url)}</span>
+        {@t.link_card.title}
+      </span>
       <span class="thought-meta pinboard-foot">
         <span>{day(@t.published_at)}</span>
         <span :if={length(@t.images) > 1}>{length(@t.images)} photos</span>
@@ -322,12 +331,12 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
 
   defp thought_body(assigns) do
     ~H"""
-    <div :if={@t.body != ""} class={["thought-body", @class]}>
-      <p :for={paragraph <- paragraphs(@t.body)}>
+    <div :if={text(@t) != ""} class={["thought-body", @class]}>
+      <p :for={paragraph <- paragraphs(text(@t))}>
         <%= for part <- linkify(paragraph) do %>
           <%= case part do %>
             <% {:link, url} -> %>
-              <a href={url}>{URI.parse(url).host}</a>
+              <a href={url}>{site(url)}</a>
             <% text -> %>
               {text}
           <% end %>
@@ -349,6 +358,24 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
 
   attr :t, :map, required: true
 
+  # The preview of a link in a Thought, made from the linked page's Open Graph tags.
+  defp link_card(assigns) do
+    ~H"""
+    <a :if={@t.link_card} href={@t.link_card.url} class="link-card">
+      <img :if={card_image(@t)} src={card_image(@t)} alt="" />
+      <span>
+        <span class="link-card-site">{site(@t.link_card.url)}</span>
+        <span :if={@t.link_card.title != ""} class="link-card-title">{@t.link_card.title}</span>
+        <span :if={@t.link_card.description != ""} class="link-card-description">
+          {@t.link_card.description}
+        </span>
+      </span>
+    </a>
+    """
+  end
+
+  attr :t, :map, required: true
+
   defp echo_links(assigns) do
     ~H"""
     <a :for={echo <- @t.echoes} href={echo.url} class="thought-echo">
@@ -363,20 +390,56 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   def thought_path(thought), do: ~p"/thoughts/#{thought.number}"
 
   @doc "A one-line stand-in for a Thought, for titles, quotes and lists."
-  def excerpt(%{body: "", published_at: at}), do: "Photo from #{day(at)}"
+  def excerpt(thought) do
+    case {text(thought), thought.link_card} do
+      {"", %{title: title}} when title != "" -> title
+      {"", _} -> "Photo from #{day(thought.published_at)}"
+      {text, _} -> first_line(text)
+    end
+  end
 
-  def excerpt(%{body: body}) do
-    line = body |> plain_text() |> String.split("\n", parts: 2) |> hd()
+  defp first_line(text) do
+    line = text |> plain_text() |> String.split("\n", parts: 2) |> hd()
     if String.length(line) > 110, do: String.slice(line, 0, 107) <> "...", else: line
   end
+
+  # A Thought's text to show. When the text ends with the link its card
+  # previews, the card stands in for that link.
+  defp text(%{link_card: %{url: card_url}, body: body}) do
+    case body |> String.trim_trailing() |> linkify() |> Enum.reverse() do
+      [{:link, url} | rest] ->
+        if site(url) == site(card_url),
+          do: rest |> Enum.reverse() |> join_parts() |> String.trim_trailing(),
+          else: body
+
+      _ ->
+        body
+    end
+  end
+
+  defp text(%{body: body}), do: body
 
   # For places that can't hold links: each link becomes its site's name.
   defp plain_text(body) do
     Enum.map_join(linkify(body), fn
-      {:link, url} -> URI.parse(url).host
+      {:link, url} -> site(url)
       text -> text
     end)
   end
+
+  defp join_parts(parts) do
+    Enum.map_join(parts, fn
+      {:link, url} -> url
+      text -> text
+    end)
+  end
+
+  # A link's site, as people would say it: youtube.com, open.spotify.com.
+  defp site(url),
+    do: url |> URI.parse() |> Map.get(:host, "") |> String.replace(~r/^(www|m)\./, "")
+
+  defp card_image(%{link_card: %{image: image}}), do: image
+  defp card_image(_), do: nil
 
   defp paragraphs(body), do: String.split(body, ~r/\n\s*\n/, trim: true)
 
@@ -390,10 +453,10 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
 
   defp day(at), do: Calendar.strftime(at, "%b %-d, %Y")
   defp time(at), do: Calendar.strftime(at, "%-I:%M %p")
-  defp long?(t), do: String.length(t.body) > 500
+  defp long?(t), do: String.length(text(t)) > 500
 
   defp size(t) do
-    case String.length(t.body) do
+    case String.length(text(t)) do
       n when n <= 40 -> "thought-size-xl"
       n when n <= 110 -> "thought-size-l"
       n when n <= 300 -> "thought-size-m"
