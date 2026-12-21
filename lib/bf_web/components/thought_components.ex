@@ -1,0 +1,393 @@
+defmodule BrilliantFantasticWeb.ThoughtComponents do
+  @moduledoc """
+  How Thoughts look on the site.
+
+  There are three looks. The brilliant theme always uses Logbook. The
+  fantastic theme uses a look picked at random on each visit:
+
+    * **Logbook**: a dated column. A chain of follow-ups is shown whole.
+    * **Billboard**: full-width bands, with bigger type for shorter Thoughts.
+      A follow-up stands alone and quotes the Thought it follows.
+    * **Pinboard**: a wall of cards. A chain collapses into one stacked card.
+
+  The theme is only known in the browser, so pages render Logbook for
+  everyone and the fantastic look beside it, and CSS shows the right one.
+  Until the LiveView connects, the look is nil and both themes see Logbook.
+  """
+  use BrilliantFantasticWeb, :html
+
+  alias BrilliantFantastic.Thoughts
+
+  @looks ~w(logbook billboard pinboard)
+
+  @doc "Picks a look for the fantastic theme."
+  def random_look, do: Enum.random(@looks)
+
+  @doc """
+  Renders the Logbook for everyone, and swaps in the fantastic look when the
+  fantastic theme is on.
+  """
+  attr :look, :string, default: nil
+  slot :logbook, required: true
+  slot :billboard
+  slot :pinboard
+
+  def by_look(assigns) do
+    ~H"""
+    <div class={[@look not in [nil, "logbook"] && "fantastic:hidden"]}>
+      {render_slot(@logbook)}
+    </div>
+    <div :if={@look == "billboard"} class="hidden fantastic:block">{render_slot(@billboard)}</div>
+    <div :if={@look == "pinboard"} class="hidden fantastic:block">{render_slot(@pinboard)}</div>
+    """
+  end
+
+  # ── Logbook ─────────────────────────────────────────────────────
+
+  attr :thoughts, :list, required: true
+
+  def logbook_home(assigns) do
+    ~H"""
+    <section id="thoughts-home-logbook" class="thoughts logbook-home">
+      <div>
+        <h2 class="font-display">Thoughts</h2>
+        <.link navigate={~p"/thoughts"} class="thought-more">All thoughts &rarr;</.link>
+      </div>
+      <ol>
+        <li :for={t <- Enum.take(@thoughts, 3)}>
+          <.link navigate={thought_path(t)} class="thought-meta">{day(t.published_at)}</.link>
+          <div>
+            <p class="thought-clamp">{excerpt(t)}</p>
+            <img :for={image <- Enum.take(t.images, 1)} src={image.src} alt={image.alt} />
+          </div>
+        </li>
+      </ol>
+    </section>
+    """
+  end
+
+  attr :chains, :list, required: true
+
+  def logbook_stream(assigns) do
+    ~H"""
+    <section id="thoughts-logbook" class="thoughts logbook">
+      <h1 class="font-display">Thoughts</h1>
+      <article :for={chain <- @chains} class="logbook-row">
+        <p class="logbook-date thought-meta">{day(List.last(chain).published_at)}</p>
+        <div class={[length(chain) > 1 && "logbook-chain"]}>
+          <.logbook_entry :for={t <- chain} t={t} chained={length(chain) > 1} />
+        </div>
+      </article>
+    </section>
+    """
+  end
+
+  attr :thought, :map, required: true
+
+  def logbook_show(assigns) do
+    assigns = assign(assigns, :chain, Thoughts.chain(assigns.thought))
+
+    ~H"""
+    <section id="thought-logbook" class="thoughts logbook logbook-show">
+      <.link navigate={~p"/thoughts"} class="thought-more">&larr; All thoughts</.link>
+      <div class={[length(@chain) > 1 && "logbook-chain"]}>
+        <.logbook_entry
+          :for={t <- @chain}
+          t={t}
+          chained={length(@chain) > 1}
+          full
+          current={t.number == @thought.number}
+        />
+      </div>
+    </section>
+    """
+  end
+
+  attr :t, :map, required: true
+  attr :chained, :boolean, default: false
+  attr :full, :boolean, default: false
+  attr :current, :boolean, default: false
+
+  defp logbook_entry(assigns) do
+    assigns = assign(assigns, :cut, !assigns.full && long?(assigns.t))
+
+    ~H"""
+    <div class={["logbook-entry", @current && "is-current"]}>
+      <.thought_body t={@t} class={[@cut && "thought-clamp-long"]} />
+      <.link :if={@cut} navigate={thought_path(@t)} class="thought-more">Keep reading</.link>
+      <.thought_images t={@t} />
+      <p class="thought-meta thought-foot">
+        <.link navigate={thought_path(@t)}>
+          {if(@chained || @full, do: "#{day(@t.published_at)}, ")}{time(@t.published_at)}
+        </.link>
+        <span :if={@t.edited_at} title={"Edited #{day(@t.edited_at)}, #{time(@t.edited_at)}"}>
+          Edited
+        </span>
+        <.echo_links t={@t} />
+      </p>
+    </div>
+    """
+  end
+
+  # ── Billboard ───────────────────────────────────────────────────
+
+  attr :thoughts, :list, required: true
+
+  def billboard_home(assigns) do
+    assigns = assign(assigns, :t, List.first(assigns.thoughts))
+
+    ~H"""
+    <section
+      :if={@t}
+      id="thoughts-home-billboard"
+      class="thoughts billboard-band billboard-home billboard-tone-0"
+    >
+      <p class="thought-meta">Latest thought, {day(@t.published_at)}</p>
+      <.link navigate={thought_path(@t)} class={["billboard-text font-display", size(@t)]}>
+        {excerpt(@t)}
+      </.link>
+      <.link navigate={~p"/thoughts"} class="thought-more">More thoughts &rarr;</.link>
+    </section>
+    """
+  end
+
+  attr :thoughts, :list, required: true
+
+  def billboard_stream(assigns) do
+    ~H"""
+    <section id="thoughts-billboard" class="thoughts billboard">
+      <h1 class="sr-only">Thoughts</h1>
+      <.billboard_band :for={{t, i} <- Enum.with_index(@thoughts)} t={t} tone={rem(i, 3)} />
+    </section>
+    """
+  end
+
+  attr :thought, :map, required: true
+
+  def billboard_show(assigns) do
+    t = assigns.thought
+
+    assigns =
+      assign(assigns,
+        next: Thoughts.follow_up(t),
+        newer: Thoughts.newer(t),
+        older: Thoughts.older(t)
+      )
+
+    ~H"""
+    <section id="thought-billboard" class="thoughts billboard billboard-show">
+      <.billboard_band t={@thought} tone={1} full />
+      <.link :if={@next} navigate={thought_path(@next)} class="billboard-next billboard-tone-2">
+        <span class="thought-meta">Then, on {day(@next.published_at)}</span>
+        <span class="font-display">{excerpt(@next)}</span>
+      </.link>
+      <nav class="billboard-nav billboard-tone-0">
+        <.link :if={@newer} navigate={thought_path(@newer)}>&larr; Newer</.link>
+        <.link navigate={~p"/thoughts"}>All thoughts</.link>
+        <.link :if={@older} navigate={thought_path(@older)}>Older &rarr;</.link>
+      </nav>
+    </section>
+    """
+  end
+
+  attr :t, :map, required: true
+  attr :tone, :integer, required: true
+  attr :full, :boolean, default: false
+
+  defp billboard_band(assigns) do
+    assigns = assign(assigns, :before, assigns.t.follows && Thoughts.get(assigns.t.follows))
+
+    ~H"""
+    <article class={["billboard-band", "billboard-tone-#{@tone}", @t.images != [] && "has-images"]}>
+      <.thought_images t={@t} />
+      <div>
+        <.link :if={@before} navigate={thought_path(@before)} class="billboard-before">
+          <span class="thought-meta">Following up on {day(@before.published_at)}</span>
+          {excerpt(@before)}
+        </.link>
+        <.thought_body
+          t={@t}
+          class={["billboard-text", size(@t), size(@t) != "thought-size-s" && "font-display"]}
+        />
+        <p class="thought-meta thought-foot">
+          <.link navigate={thought_path(@t)}>{day(@t.published_at)}</.link>
+          <span :if={@full && @t.edited_at}>Edited {day(@t.edited_at)}</span>
+          <.echo_links :if={@full} t={@t} />
+        </p>
+      </div>
+    </article>
+    """
+  end
+
+  # ── Pinboard ────────────────────────────────────────────────────
+
+  attr :chains, :list, required: true
+
+  def pinboard_home(assigns) do
+    ~H"""
+    <section id="thoughts-home-pinboard" class="thoughts pinboard-home">
+      <header>
+        <h2 class="font-display">Thoughts</h2>
+        <.link navigate={~p"/thoughts"} class="thought-more">See the whole wall &rarr;</.link>
+      </header>
+      <div class="pinboard-strip" tabindex="0" aria-label="Latest thoughts">
+        <.pinboard_card :for={chain <- Enum.take(@chains, 6)} chain={chain} />
+      </div>
+    </section>
+    """
+  end
+
+  attr :chains, :list, required: true
+
+  def pinboard_stream(assigns) do
+    ~H"""
+    <section id="thoughts-pinboard" class="thoughts pinboard">
+      <h1 class="font-display">Thoughts</h1>
+      <div class="pinboard-wall">
+        <.pinboard_card :for={chain <- @chains} chain={chain} />
+      </div>
+    </section>
+    """
+  end
+
+  attr :thought, :map, required: true
+
+  def pinboard_show(assigns) do
+    assigns = assign(assigns, :chain, Thoughts.chain(assigns.thought))
+
+    ~H"""
+    <section id="thought-pinboard" class="thoughts pinboard pinboard-show">
+      <aside>
+        <p class="pinboard-number font-display">{@thought.number}</p>
+        <dl>
+          <dt>Written</dt>
+          <dd>{day(@thought.published_at)}, {time(@thought.published_at)}</dd>
+          <dt :if={@thought.edited_at}>Edited</dt>
+          <dd :if={@thought.edited_at}>
+            {day(@thought.edited_at)}, {time(@thought.edited_at)}
+          </dd>
+          <dt :if={@thought.echoes != []}>Also on</dt>
+          <dd :if={@thought.echoes != []}><.echo_links t={@thought} /></dd>
+        </dl>
+        <nav :if={length(@chain) > 1} aria-label="Follow-ups">
+          <p class="thought-meta">In this chain</p>
+          <ol>
+            <li :for={t <- @chain} class={[t.number == @thought.number && "is-current"]}>
+              <.link navigate={thought_path(t)}>{excerpt(t)}</.link>
+            </li>
+          </ol>
+        </nav>
+        <.link navigate={~p"/thoughts"} class="thought-more">&larr; Back to the wall</.link>
+      </aside>
+      <article>
+        <.thought_images t={@thought} />
+        <.thought_body t={@thought} class={size(@thought)} />
+      </article>
+    </section>
+    """
+  end
+
+  attr :chain, :list, required: true
+
+  defp pinboard_card(assigns) do
+    assigns = assign(assigns, t: List.last(assigns.chain), count: length(assigns.chain))
+
+    ~H"""
+    <.link
+      navigate={thought_path(@t)}
+      class={[
+        "pinboard-card",
+        size(@t),
+        @t.images != [] && "has-images",
+        @count > 1 && "is-stack"
+      ]}
+    >
+      <img :for={image <- Enum.take(@t.images, 1)} src={image.src} alt={image.alt} />
+      <span :if={@t.body != ""} class="pinboard-text">{@t.body}</span>
+      <span class="thought-meta pinboard-foot">
+        <span>{day(@t.published_at)}</span>
+        <span :if={length(@t.images) > 1}>{length(@t.images)} photos</span>
+        <span :if={@count > 1}>{@count} in this chain</span>
+      </span>
+    </.link>
+    """
+  end
+
+  # ── Shared pieces ───────────────────────────────────────────────
+
+  attr :t, :map, required: true
+  attr :class, :any, default: nil
+
+  defp thought_body(assigns) do
+    ~H"""
+    <div :if={@t.body != ""} class={["thought-body", @class]}>
+      <p :for={paragraph <- paragraphs(@t.body)}>
+        <%= for part <- linkify(paragraph) do %>
+          <%= case part do %>
+            <% {:link, url} -> %>
+              <a href={url}>{URI.parse(url).host}</a>
+            <% text -> %>
+              {text}
+          <% end %>
+        <% end %>
+      </p>
+    </div>
+    """
+  end
+
+  attr :t, :map, required: true
+
+  defp thought_images(assigns) do
+    ~H"""
+    <div :if={@t.images != []} class={["thought-images", "thought-images-#{length(@t.images)}"]}>
+      <img :for={image <- @t.images} src={image.src} alt={image.alt} />
+    </div>
+    """
+  end
+
+  attr :t, :map, required: true
+
+  defp echo_links(assigns) do
+    ~H"""
+    <a :for={echo <- @t.echoes} href={echo.url} class="thought-echo">
+      {echo.platform} <span aria-hidden="true">&#8599;</span>
+    </a>
+    """
+  end
+
+  # ── Helpers ─────────────────────────────────────────────────────
+
+  @doc "The permanent address of a Thought."
+  def thought_path(thought), do: ~p"/thoughts/#{thought.number}"
+
+  @doc "A one-line stand-in for a Thought, for titles, quotes and lists."
+  def excerpt(%{body: "", published_at: at}), do: "Photo from #{day(at)}"
+
+  def excerpt(%{body: body}) do
+    line = body |> String.split("\n", parts: 2) |> hd()
+    if String.length(line) > 110, do: String.slice(line, 0, 107) <> "...", else: line
+  end
+
+  defp paragraphs(body), do: String.split(body, ~r/\n\s*\n/, trim: true)
+
+  defp linkify(text) do
+    ~r{https?://[^\s]+}
+    |> Regex.split(text, include_captures: true, trim: true)
+    |> Enum.map(fn part ->
+      if String.starts_with?(part, ["http://", "https://"]), do: {:link, part}, else: part
+    end)
+  end
+
+  defp day(at), do: Calendar.strftime(at, "%b %-d, %Y")
+  defp time(at), do: Calendar.strftime(at, "%-I:%M %p")
+  defp long?(t), do: String.length(t.body) > 500
+
+  defp size(t) do
+    case String.length(t.body) do
+      n when n <= 40 -> "thought-size-xl"
+      n when n <= 110 -> "thought-size-l"
+      n when n <= 300 -> "thought-size-m"
+      _ -> "thought-size-s"
+    end
+  end
+end

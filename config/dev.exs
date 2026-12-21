@@ -72,6 +72,9 @@ config :bf, BrilliantFantasticWeb.Endpoint,
 # Enable dev routes for dashboard and mailbox
 config :bf, dev_routes: true
 
+# Show the Thoughts pages, with sample Thoughts
+config :bf, thoughts_enabled: true
+
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"
 

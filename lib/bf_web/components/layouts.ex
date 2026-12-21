@@ -268,6 +268,13 @@ defmodule BrilliantFantasticWeb.Layouts do
           Blog
         </a>
         <a
+          :if={BrilliantFantastic.Thoughts.enabled?()}
+          href="/thoughts"
+          class="font-display tracking-wide text-base-content/70 hover:text-primary transition-colors"
+        >
+          Thoughts
+        </a>
+        <a
           href="/projects"
           class="font-display tracking-wide text-base-content/70 hover:text-primary transition-colors"
         >
@@ -314,6 +321,9 @@ defmodule BrilliantFantasticWeb.Layouts do
           class="hidden menu menu-vertical bg-base-200/90 border-t border-base-300 px-6 pb-4"
         >
           <li><a href="/blog" class="font-display text-lg">Blog</a></li>
+          <li :if={BrilliantFantastic.Thoughts.enabled?()}>
+            <a href="/thoughts" class="font-display text-lg">Thoughts</a>
+          </li>
           <li><a href="/projects" class="font-display text-lg">Projects</a></li>
           <li><a href="/for_hire" class="font-display text-lg">For Hire</a></li>
           <li><a href="/#contact" class="font-display text-lg">Contact</a></li>

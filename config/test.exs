@@ -44,3 +44,6 @@ config :phoenix,
 # Point the photo registry at the test manifest so production photos don't
 # pollute the registry and test-fixture photos don't appear in production.
 config :bf, :photos_manifest, Path.expand("../test/fixtures/photos.manifest", __DIR__)
+
+# Route the Thoughts pages so they can be tested
+config :bf, thoughts_enabled: true
