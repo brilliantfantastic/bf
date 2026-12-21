@@ -61,14 +61,11 @@ Note that an unprivileged `lsof` will not list a container's listener, so check 
 Set `DATABASE_PORT` in your `.envrc` to avoid prefixing every command. CI runs Postgres
 on 5432, which is why the default stays as it is.
 
-* Load the Thoughts backfill (Jamie's Bluesky posts that Thoughts launch with)
+* Run the migrations
 
 ```
 mix ecto.migrate
-mix run priv/repo/seeds.exs
 ```
-
-It's safe to run again.
 
 * Start the Phoenix server
 

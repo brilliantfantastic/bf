@@ -17,9 +17,9 @@ config :bf,
   # Shows the "Available" sign hanging under the For Hire nav link.
   # Overridden at runtime by the AVAILABLE_FOR_HIRE env var.
   available_for_hire: false,
-  # Thoughts pages are routed only where this is true. Storage isn't built
-  # yet, so production keeps it off until Thoughts launch.
-  thoughts_enabled: false,
+  # Thoughts pages are routed only where this is true. Read at compile time,
+  # so changing it needs a deploy.
+  thoughts_enabled: true,
   media_url: "https://media.bf.lol",
   media_bucket: "media.bf.lol",
   media_endpoint: "https://t3.storage.dev"

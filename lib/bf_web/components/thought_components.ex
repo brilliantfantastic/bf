@@ -474,7 +474,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
       </button>
     </dialog>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".ThoughtViewer">
-      // Placeholder alt text from the backfill isn't worth a caption.
+      // Placeholder alt text from Bluesky imports isn't worth a caption.
       const PLACEHOLDERS = ["Photo posted to Bluesky", "Video posted to Bluesky"];
 
       export default {
