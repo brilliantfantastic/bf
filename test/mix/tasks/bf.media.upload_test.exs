@@ -2,7 +2,7 @@ defmodule Mix.Tasks.Bf.Media.UploadTest do
   # Sets environment variables, so not async
   use ExUnit.Case, async: false
 
-  alias BrilliantFantastic.Media.Bucket
+  alias BrilliantFantastic.Media.Tigris
 
   @moduletag :tmp_dir
 
@@ -27,7 +27,7 @@ defmodule Mix.Tasks.Bf.Media.UploadTest do
   test "uploads files the bucket doesn't have yet, at their media keys", %{tmp_dir: dir} do
     test_pid = self()
 
-    Req.Test.stub(Bucket, fn conn ->
+    Req.Test.stub(Tigris, fn conn ->
       case {conn.method, conn.request_path} do
         {"HEAD", "/media.bf.lol/thoughts/avatars/a.webp"} ->
           Plug.Conn.send_resp(conn, 200, "")
@@ -42,7 +42,7 @@ defmodule Mix.Tasks.Bf.Media.UploadTest do
       end
     end)
 
-    Req.Test.allow(Bucket, self(), self())
+    Req.Test.allow(Tigris, self(), self())
     Mix.Tasks.Bf.Media.Upload.run(["--source", dir])
 
     assert_received {:put, "/media.bf.lol/thoughts/1-1.webp", ["image/webp"], "new photo"}

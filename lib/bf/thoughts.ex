@@ -96,29 +96,28 @@ defmodule BrilliantFantastic.Thoughts do
   @spec import_backfill([map()]) :: {:ok, non_neg_integer()} | {:error, term()}
   def import_backfill(entries \\ Backfill.all()) do
     Repo.transaction(fn ->
-      ids =
-        Map.new(entries, fn attrs ->
-          thought =
-            (Repo.get_by(Thought, number: attrs.number) || %Thought{})
-            |> Repo.preload(:echoes)
-            |> Thought.backfill_changeset(Map.delete(attrs, :follows))
-            |> Repo.insert_or_update()
-            |> case do
-              {:ok, thought} -> thought
-              {:error, changeset} -> Repo.rollback(changeset)
-            end
-
-          {attrs.number, thought.id}
-        end)
-
-      for %{number: number} = attrs <- entries do
-        Thought
-        |> where(number: ^number)
-        |> Repo.update_all(set: [follows_id: attrs[:follows] && Map.fetch!(ids, attrs.follows)])
-      end
-
+      ids = Map.new(entries, &{&1.number, import_thought(&1).id})
+      Enum.each(entries, &link_follow_up(&1, ids))
       length(entries)
     end)
+  end
+
+  # Inserts or updates one backfilled Thought, matched by number. Follow-ups
+  # are linked afterwards, once every Thought has an id.
+  defp import_thought(attrs) do
+    (Repo.get_by(Thought, number: attrs.number) || %Thought{})
+    |> Repo.preload(:echoes)
+    |> Thought.backfill_changeset(Map.delete(attrs, :follows))
+    |> Repo.insert_or_update()
+    |> case do
+      {:ok, thought} -> thought
+      {:error, changeset} -> Repo.rollback(changeset)
+    end
+  end
+
+  defp link_follow_up(%{number: number} = attrs, ids) do
+    follows_id = if attrs[:follows], do: Map.fetch!(ids, attrs.follows)
+    Thought |> where(number: ^number) |> Repo.update_all(set: [follows_id: follows_id])
   end
 
   defp root(%Thought{follows_id: nil} = thought), do: thought

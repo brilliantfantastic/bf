@@ -25,7 +25,7 @@ defmodule BrilliantFantastic.Repo.Migrations.CreateThoughts do
       add :thought_id, references(:thoughts, on_delete: :delete_all), null: false
       add :platform, :string, null: false
       add :url, :text, null: false
-      add :remote_id, :text
+      add :platform_id, :text
 
       timestamps(type: :utc_datetime)
     end

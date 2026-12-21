@@ -1,7 +1,7 @@
 defmodule BrilliantFantastic.Media.BucketTest do
   use ExUnit.Case, async: true
 
-  alias BrilliantFantastic.Media.Bucket
+  alias BrilliantFantastic.Media.{Bucket, Tigris}
 
   @opts [
     bucket: "media.example",
@@ -11,7 +11,7 @@ defmodule BrilliantFantastic.Media.BucketTest do
   ]
 
   test "put/4 sends a signed PUT to the key, with type and long caching" do
-    Req.Test.stub(Bucket, fn conn ->
+    Req.Test.stub(Tigris, fn conn ->
       assert conn.method == "PUT"
       assert conn.request_path == "/media.example/thoughts/1-1.webp"
       assert ["AWS4-HMAC-SHA256 " <> _] = Plug.Conn.get_req_header(conn, "authorization")
@@ -28,12 +28,12 @@ defmodule BrilliantFantastic.Media.BucketTest do
   end
 
   test "put/4 reports a refused upload" do
-    Req.Test.stub(Bucket, &Plug.Conn.send_resp(&1, 403, "denied"))
+    Req.Test.stub(Tigris, &Plug.Conn.send_resp(&1, 403, "denied"))
     assert {:error, {:http, 403, "denied"}} = Bucket.put("k", "", "text/plain", @opts)
   end
 
   test "exists?/2 checks the key with a HEAD request" do
-    Req.Test.stub(Bucket, fn conn ->
+    Req.Test.stub(Tigris, fn conn ->
       assert conn.method == "HEAD"
       status = if conn.request_path == "/media.example/there.webp", do: 200, else: 404
       Plug.Conn.send_resp(conn, status, "")

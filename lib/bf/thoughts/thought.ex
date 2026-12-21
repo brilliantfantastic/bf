@@ -11,7 +11,7 @@ defmodule BrilliantFantastic.Thoughts.Thought do
 
   import Ecto.Changeset
 
-  alias BrilliantFantastic.Thoughts.{Echo, Image, LinkCard, Quote, Video}
+  alias BrilliantFantastic.Thoughts.{Echo, Image, LinkCard, QuoteThought, Video}
 
   @type t :: %__MODULE__{}
 
@@ -27,7 +27,7 @@ defmodule BrilliantFantastic.Thoughts.Thought do
     embeds_many :images, Image, on_replace: :delete
     embeds_one :video, Video, on_replace: :delete
     embeds_one :link_card, LinkCard, on_replace: :delete
-    embeds_one :quote, Quote, on_replace: :delete
+    embeds_one :quote, QuoteThought, on_replace: :delete
 
     timestamps(type: :utc_datetime)
   end
