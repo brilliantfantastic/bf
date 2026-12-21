@@ -81,6 +81,17 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
       assert has_element?(view, "#thought-logbook button[data-viewer-type='video']")
     end
 
+    test "links off the site open in a new tab, and links to bf.lol don't", %{conn: conn} do
+      outside = Enum.find(Thoughts.list(), &(&1.link_card && &1.link_card.url =~ "youtube.com"))
+      {:ok, view, _html} = live(conn, ~p"/thoughts/#{outside.number}")
+      assert has_element?(view, "#thought-logbook a.link-card[target='_blank'][rel~='noopener']")
+      assert has_element?(view, "#thought-logbook a.thought-echo[target='_blank']")
+
+      own = Enum.find(Thoughts.list(), &(&1.link_card && &1.link_card.url =~ "bf.lol/blog"))
+      {:ok, view, _html} = live(conn, ~p"/thoughts/#{own.number}")
+      assert has_element?(view, "#thought-logbook a.link-card:not([target])")
+    end
+
     test "redirects to the stream for a missing Thought", %{conn: conn} do
       assert {:error, {:live_redirect, %{to: "/thoughts"}}} = live(conn, ~p"/thoughts/9999")
       assert {:error, {:live_redirect, %{to: "/thoughts"}}} = live(conn, ~p"/thoughts/nope")

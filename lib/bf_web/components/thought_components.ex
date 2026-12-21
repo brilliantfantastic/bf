@@ -360,7 +360,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
         <%= for part <- linkify(paragraph) do %>
           <%= case part do %>
             <% {:link, url} -> %>
-              <a href={url}>{site(url)}</a>
+              <a href={url} {link_attrs(url)}>{site(url)}<.new_tab_note url={url} /></a>
             <% text -> %>
               {text}
           <% end %>
@@ -548,7 +548,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   # Graph tags. Laid out like Bluesky's: image, title, description, site.
   defp link_card(assigns) do
     ~H"""
-    <a :if={@t.link_card} href={@t.link_card.url} class="link-card">
+    <a :if={@t.link_card} href={@t.link_card.url} class="link-card" {link_attrs(@t.link_card.url)}>
       <img :if={card_image(@t)} src={card_image(@t)} alt="" />
       <span class="link-card-text">
         <span :if={@t.link_card.title != ""} class="link-card-title">{@t.link_card.title}</span>
@@ -557,6 +557,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
         </span>
         <span class="link-card-site">
           <.icon name="hero-globe-alt" class="size-4" />{site(@t.link_card.url)}
+          <.new_tab_note url={@t.link_card.url} />
         </span>
       </span>
     </a>
@@ -569,7 +570,8 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   # The whole card links to the post, so its own links show as site names.
   defp quote_card(assigns) do
     ~H"""
-    <a :if={@t.quote} href={@t.quote.url} class="quote-card">
+    <a :if={@t.quote} href={@t.quote.url} class="quote-card" {link_attrs(@t.quote.url)}>
+      <.new_tab_note url={@t.quote.url} />
       <span class="quote-card-author">
         <img :if={@t.quote[:avatar]} src={@t.quote.avatar} alt="" />
         <strong>{@t.quote.name}</strong>
@@ -584,12 +586,20 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
     """
   end
 
+  attr :url, :string, required: true
+
+  defp new_tab_note(assigns) do
+    ~H"""
+    <span :if={external?(@url)} class="sr-only">(opens in a new tab)</span>
+    """
+  end
+
   attr :t, :map, required: true
 
   defp echo_links(assigns) do
     ~H"""
-    <a :for={echo <- @t.echoes} href={echo.url} class="thought-echo">
-      {echo.platform} <span aria-hidden="true">&#8599;</span>
+    <a :for={echo <- @t.echoes} href={echo.url} class="thought-echo" {link_attrs(echo.url)}>
+      {echo.platform} <span aria-hidden="true">&#8599;</span> <.new_tab_note url={echo.url} />
     </a>
     """
   end
@@ -650,6 +660,16 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   # A link's site, as people would say it: youtube.com, open.spotify.com.
   defp site(url),
     do: url |> URI.parse() |> Map.get(:host, "") |> String.replace(~r/^(www|m)\./, "")
+
+  # Links off the site open in a new tab. Links to bf.lol stay in this one.
+  defp link_attrs(url) do
+    if external?(url), do: [target: "_blank", rel: "noopener noreferrer"], else: []
+  end
+
+  defp external?(url) do
+    host = URI.parse(url).host
+    host not in [nil, "bf.lol", "www.bf.lol", BrilliantFantasticWeb.Endpoint.host()]
+  end
 
   defp card_image(%{link_card: %{image: image}}), do: image
   defp card_image(_), do: nil
