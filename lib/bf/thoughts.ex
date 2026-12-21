@@ -2,15 +2,13 @@ defmodule BrilliantFantastic.Thoughts do
   @moduledoc """
   Thoughts: short messages by Jamie whose copy of record lives on the site.
 
-  They're stored in Postgres. They launch with a backfill of Jamie's Bluesky
-  posts (`BrilliantFantastic.Thoughts.Backfill`), which `import_backfill/0`
-  loads. The pages are only routed where `config :bf, :thoughts_enabled` is
-  true.
+  They're stored in Postgres. The pages are only routed where
+  `config :bf, :thoughts_enabled` is true.
   """
   import Ecto.Query
 
   alias BrilliantFantastic.Repo
-  alias BrilliantFantastic.Thoughts.{Backfill, Thought}
+  alias BrilliantFantastic.Thoughts.Thought
 
   @preloads [:echoes, :follows]
 
@@ -87,37 +85,6 @@ defmodule BrilliantFantastic.Thoughts do
     |> order_by(desc: :number)
     |> limit(1)
     |> Repo.one()
-  end
-
-  @doc """
-  Loads the Bluesky backfill into the database. Safe to run again: each
-  Thought is matched by number and updated, and its Echoes replaced.
-  """
-  @spec import_backfill([map()]) :: {:ok, non_neg_integer()} | {:error, term()}
-  def import_backfill(entries \\ Backfill.all()) do
-    Repo.transaction(fn ->
-      ids = Map.new(entries, &{&1.number, import_thought(&1).id})
-      Enum.each(entries, &link_follow_up(&1, ids))
-      length(entries)
-    end)
-  end
-
-  # Inserts or updates one backfilled Thought, matched by number. Follow-ups
-  # are linked afterwards, once every Thought has an id.
-  defp import_thought(attrs) do
-    (Repo.get_by(Thought, number: attrs.number) || %Thought{})
-    |> Repo.preload(:echoes)
-    |> Thought.backfill_changeset(Map.delete(attrs, :follows))
-    |> Repo.insert_or_update()
-    |> case do
-      {:ok, thought} -> thought
-      {:error, changeset} -> Repo.rollback(changeset)
-    end
-  end
-
-  defp link_follow_up(%{number: number} = attrs, ids) do
-    follows_id = if attrs[:follows], do: Map.fetch!(ids, attrs.follows)
-    Thought |> where(number: ^number) |> Repo.update_all(set: [follows_id: follows_id])
   end
 
   defp root(%Thought{follows_id: nil} = thought), do: thought

@@ -5,8 +5,10 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
 
   alias BrilliantFantastic.{Media, Thoughts}
 
+  import BrilliantFantastic.ThoughtsFixtures
+
   setup do
-    {:ok, _count} = Thoughts.import_backfill()
+    stream_fixture()
     :ok
   end
 
@@ -63,7 +65,7 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
              )
     end
 
-    test "plays a backfilled video inline", %{conn: conn} do
+    test "plays a video inline", %{conn: conn} do
       thought = Enum.find(Thoughts.list(), & &1.video)
       {:ok, view, _html} = live(conn, ~p"/thoughts/#{thought.number}")
 

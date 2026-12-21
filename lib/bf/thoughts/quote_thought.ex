@@ -1,6 +1,6 @@
 defmodule BrilliantFantastic.Thoughts.QuoteThought do
   @moduledoc """
-  The Bluesky post a backfilled quote post quotes, as it was when quoted:
+  The Bluesky post a quote post from Bluesky quotes, as it was when quoted:
   its author, date, text and first image or video thumbnail. Avatar and
   image are media keys. `video` says the image is a video's thumbnail.
   """

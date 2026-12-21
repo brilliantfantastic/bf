@@ -47,11 +47,4 @@ defmodule BrilliantFantastic.Thoughts.Thought do
     |> cast_embed(:quote)
     |> unique_constraint(:number)
   end
-
-  @doc "A Thought from the Bluesky backfill, with the Echoes it already has."
-  def backfill_changeset(thought, attrs) do
-    thought
-    |> changeset(attrs)
-    |> cast_assoc(:echoes, with: &Echo.changeset/2)
-  end
 end
