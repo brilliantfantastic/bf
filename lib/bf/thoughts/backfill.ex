@@ -6,11 +6,11 @@ defmodule BrilliantFantastic.Thoughts.Backfill do
   Generated once from Bluesky's public API for `bf.lol`, keeping Jamie's own
   posts and leaving out reposts and replies to other people. A reply to one
   of Jamie's own posts becomes a follow-up. Shortened links have their full
-  address put back, and a quote post links to the post it quotes. A link's
+  address put back, and a quote post carries the post it quotes. A link's
   preview is the link card Bluesky made for the post.
 
-  Photos and link card images were copied from Bluesky into
-  `priv/static/images/thoughts/`, and the original videos into
+  Photos, link card images and quoted posts' images were copied from Bluesky
+  into `priv/static/images/thoughts/`, and the original videos into
   `priv/static/videos/thoughts/`. The pages are only routed where
   `:thoughts_enabled` is set, which production leaves off for now.
   """
@@ -43,8 +43,19 @@ defmodule BrilliantFantastic.Thoughts.Backfill do
       %Thought{
         number: 65,
         published_at: ~N[2026-12-04 07:32:18],
-        body:
-          "Good thing I never ever use this “DoorDash” thing\n\nhttps://bsky.app/profile/did:plc:dzezcmpb3fhcpns4n4xm4ur5/post/3n3t7qoalag2t",
+        body: "Good thing I never ever use this “DoorDash” thing",
+        quote: %{
+          url: "https://bsky.app/profile/cnn.com/post/3n3t7qoalag2t",
+          name: "CNN",
+          handle: "cnn.com",
+          published_at: ~N[2026-12-04 07:00:09],
+          text:
+            "DoorDash revealed that apparent hackers recently used “AI tools” to access customer data, including home addresses and contact details, of its users across the US, Canada, Australia and New Zealand. https://cnn.it/4kMC0Ax",
+          avatar: "/images/thoughts/avatars/cnn.com.webp",
+          image: "/images/thoughts/65-quote.webp",
+          image_alt: "From the post by CNN",
+          video: false
+        },
         echoes: [bluesky("3n3tbk5blgk2c")]
       },
       %Thought{
@@ -149,8 +160,19 @@ defmodule BrilliantFantastic.Thoughts.Backfill do
       %Thought{
         number: 56,
         published_at: ~N[2026-10-17 04:14:06],
-        body:
-          "deemed dope.\n\n3.9/5 🇳🇴s\n\nhttps://bsky.app/profile/did:plc:sydgpvanh46u766n536r33oa/post/3mxzdsy5onm2n",
+        body: "deemed dope.\n\n3.9/5 🇳🇴s",
+        quote: %{
+          url: "https://bsky.app/profile/github.com/post/3mxzdsy5onm2n",
+          name: "GitHub",
+          handle: "github.com",
+          published_at: ~N[2026-10-16 19:48:14],
+          text:
+            "What's in your conference bag? \n\nGrab a #GitHubUniverse pass to join us in-person October 28-29 or sign up to join us virtually ⬇️\nhttps://githubuniverse.com/?utm_source=Bluesky&utm_medium=Social&utm_campaign=bag_respost",
+          avatar: "/images/thoughts/avatars/github.com.webp",
+          image: "/images/thoughts/56-quote.webp",
+          image_alt: "From the post by GitHub",
+          video: true
+        },
         echoes: [bluesky("3my2a3kwcu223")]
       },
       %Thought{
@@ -416,15 +438,36 @@ defmodule BrilliantFantastic.Thoughts.Backfill do
       %Thought{
         number: 32,
         published_at: ~N[2026-08-11 16:11:24],
-        body:
-          "A data center wrote this\n\nhttps://bsky.app/profile/did:plc:dzezcmpb3fhcpns4n4xm4ur5/post/3msstbgslgl2o",
+        body: "A data center wrote this",
+        quote: %{
+          url: "https://bsky.app/profile/cnn.com/post/3msstbgslgl2o",
+          name: "CNN",
+          handle: "cnn.com",
+          published_at: ~N[2026-08-11 14:30:08],
+          text:
+            "Some data centers have become economic engines for small towns around the country. https://cnn.it/3RN1TEl",
+          avatar: "/images/thoughts/avatars/cnn.com.webp",
+          image: "/images/thoughts/32-quote.webp",
+          image_alt: "From the post by CNN",
+          video: false
+        },
         echoes: [bluesky("3mssywit4tk2u")]
       },
       %Thought{
         number: 31,
         published_at: ~N[2026-08-11 16:10:12],
-        body:
-          "Fat ass couldn’t fit in an F150\n\nhttps://bsky.app/profile/did:plc:5gdjq6qb6oratqtdfchsqbr4/post/3msrfltwwec2d",
+        body: "Fat ass couldn’t fit in an F150",
+        quote: %{
+          url: "https://bsky.app/profile/noahshachtman.bsky.social/post/3msrfltwwec2d",
+          name: "Noah Shachtman",
+          handle: "noahshachtman.bsky.social",
+          published_at: ~N[2026-08-11 00:52:46],
+          text: "the manliest",
+          avatar: "/images/thoughts/avatars/noahshachtman.bsky.social.webp",
+          image: "/images/thoughts/31-quote.webp",
+          image_alt: "trump hid in catering cart",
+          video: false
+        },
         echoes: [bluesky("3mssyueflfs2u")]
       },
       %Thought{
@@ -673,8 +716,19 @@ defmodule BrilliantFantastic.Thoughts.Backfill do
       %Thought{
         number: 9,
         published_at: ~N[2026-05-18 01:10:19],
-        body:
-          "ASU had Han Solo. U of A had this douche. Do with that information what you will.\n\nhttps://bsky.app/profile/did:plc:vcepp6trx4vpe5ourxso4tjl/post/3mm2ivguvq22x",
+        body: "ASU had Han Solo. U of A had this douche. Do with that information what you will.",
+        quote: %{
+          url: "https://bsky.app/profile/404media.co/post/3mm2ivguvq22x",
+          name: "404 Media",
+          handle: "404media.co",
+          published_at: ~N[2026-05-17 13:49:25],
+          text:
+            "Former Google CEO Eric Schmidt was booed throughout this commencement speech at the University of Arizona for his praise of AI. This comes just a week after another commencement speaker who mentioned AI was booed at a school in Florida.\n\nRead more: https://www.404media.co/ucf-ai-commencement-speaker-booed/",
+          avatar: "/images/thoughts/avatars/404media.co.webp",
+          image: "/images/thoughts/9-quote.webp",
+          image_alt: "From the post by 404 Media",
+          video: true
+        },
         echoes: [bluesky("3mm3owygqik2t")]
       },
       %Thought{

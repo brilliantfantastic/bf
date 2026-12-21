@@ -119,6 +119,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
       <.thought_body t={@t} class={[@cut && "thought-clamp-long"]} />
       <.link :if={@cut} navigate={thought_path(@t)} class="thought-more">Keep reading</.link>
       <.link_card t={@t} />
+      <.quote_card t={@t} />
       <.thought_images t={@t} />
       <.thought_video t={@t} />
       <p class="thought-meta thought-foot">
@@ -220,6 +221,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
           class={["billboard-text", size(@t), size(@t) != "thought-size-s" && "font-display"]}
         />
         <.link_card t={@t} />
+        <.quote_card t={@t} />
         <p class="thought-meta thought-foot">
           <.link navigate={thought_path(@t)}>{day(@t.published_at)}</.link>
           <span :if={@full && @t.edited_at}>Edited {day(@t.edited_at)}</span>
@@ -295,6 +297,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
         <.thought_video t={@thought} />
         <.thought_body t={@thought} class={size(@thought)} />
         <.link_card t={@thought} />
+        <.quote_card t={@thought} />
       </article>
     </section>
     """
@@ -311,7 +314,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
       class={[
         "pinboard-card",
         size(@t),
-        (@t.images != [] || @t.video || card_image(@t)) && "has-images",
+        (@t.images != [] || preview_image(@t)) && "has-images",
         @count > 1 && "is-stack"
       ]}
     >
@@ -321,7 +324,16 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
         <.icon name="hero-play-solid" class="size-6" />
       </span>
       <img :if={@t.images == [] && !@t.video && card_image(@t)} src={card_image(@t)} alt="" />
+      <img
+        :if={@t.images == [] && !@t.video && !card_image(@t) && quote_image(@t)}
+        src={quote_image(@t)}
+        alt={@t.quote.image_alt}
+      />
       <span :if={text(@t) != ""} class="pinboard-text">{plain_text(text(@t))}</span>
+      <span :if={@t.quote} class="pinboard-link">
+        <span>Quoting {@t.quote.name}</span>
+        <span class="pinboard-quote">{first_line(@t.quote.text)}</span>
+      </span>
       <span :if={@t.link_card} class="pinboard-link">
         <span>{site(@t.link_card.url)}</span>
         {@t.link_card.title}
@@ -389,17 +401,41 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
 
   attr :t, :map, required: true
 
-  # The preview of a link in a Thought, made from the linked page's Open Graph tags.
+  # The preview of a link in a Thought, made from the linked page's Open
+  # Graph tags. Laid out like Bluesky's: image, title, description, site.
   defp link_card(assigns) do
     ~H"""
     <a :if={@t.link_card} href={@t.link_card.url} class="link-card">
       <img :if={card_image(@t)} src={card_image(@t)} alt="" />
-      <span>
-        <span class="link-card-site">{site(@t.link_card.url)}</span>
+      <span class="link-card-text">
         <span :if={@t.link_card.title != ""} class="link-card-title">{@t.link_card.title}</span>
         <span :if={@t.link_card.description != ""} class="link-card-description">
           {@t.link_card.description}
         </span>
+        <span class="link-card-site">
+          <.icon name="hero-globe-alt" class="size-4" />{site(@t.link_card.url)}
+        </span>
+      </span>
+    </a>
+    """
+  end
+
+  attr :t, :map, required: true
+
+  # The Bluesky post a quote post quotes, laid out like Bluesky's quote card.
+  # The whole card links to the post, so its own links show as site names.
+  defp quote_card(assigns) do
+    ~H"""
+    <a :if={@t.quote} href={@t.quote.url} class="quote-card">
+      <span class="quote-card-author">
+        <img :if={@t.quote[:avatar]} src={@t.quote.avatar} alt="" />
+        <strong>{@t.quote.name}</strong>
+        <span>@{@t.quote.handle} · {day(@t.quote.published_at)}</span>
+      </span>
+      <span :if={@t.quote.text != ""} class="quote-card-text">{plain_text(@t.quote.text)}</span>
+      <span :if={quote_image(@t)} class="quote-card-image">
+        <img src={quote_image(@t)} alt={@t.quote.image_alt} />
+        <.icon :if={@t.quote[:video]} name="hero-play-solid" class="size-8" />
       </span>
     </a>
     """
@@ -425,6 +461,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
     case {text(thought), thought.link_card} do
       {"", %{title: title}} when title != "" -> title
       {"", %{}} -> "Link from #{day(thought.published_at)}"
+      {"", _} when thought.quote != nil -> "Quoting #{thought.quote.name}"
       {"", _} when thought.video != nil -> "Video from #{day(thought.published_at)}"
       {"", _} -> "Photo from #{day(thought.published_at)}"
       {text, _} -> first_line(text)
@@ -474,8 +511,11 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   defp card_image(%{link_card: %{image: image}}), do: image
   defp card_image(_), do: nil
 
+  defp quote_image(%{quote: %{image: image}}), do: image
+  defp quote_image(_), do: nil
+
   defp preview_image(%{video: %{poster: poster}}), do: poster
-  defp preview_image(t), do: card_image(t)
+  defp preview_image(t), do: card_image(t) || quote_image(t)
 
   defp paragraphs(body), do: String.split(body, ~r/\n\s*\n/, trim: true)
 

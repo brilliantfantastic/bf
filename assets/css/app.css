@@ -4058,22 +4058,29 @@ div:hover > .nav-available-sign {
 }
 
 
-/* Link previews, from the linked page's Open Graph tags */
-.link-card { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); max-width: 34rem; margin-top: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; color: inherit; transition: border-color 150ms; }
-.link-card:hover { border-color: var(--hot); }
-.link-card:not(:has(img)) { grid-template-columns: minmax(0, 1fr); }
-/* height: 0 + min-height: 100% fills the row without setting its height */
-.link-card { min-height: 6.5rem; }
-.link-card img { width: 100%; height: 0; min-height: 100%; object-fit: cover; border-radius: 0; }
-.link-card > span { display: grid; align-content: center; gap: 0.2rem; padding: 0.75rem 1rem; }
-.link-card-site { font: var(--meta); opacity: 0.7; }
-.link-card-title { font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.link-card-description { font-size: 0.875rem; line-height: 1.4; opacity: 0.75; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.billboard .link-card { border-color: color-mix(in oklch, currentColor 35%, transparent); font-family: var(--reading); }
-.billboard .link-card:hover { border-color: currentColor; }
+/* Link previews and quoted posts, laid out like Bluesky's cards */
+.link-card, .quote-card { display: block; max-width: 38rem; margin-top: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; color: inherit; transition: border-color 150ms; }
+.link-card:hover, .quote-card:hover { border-color: var(--hot); }
+.link-card img { display: block; width: 100%; aspect-ratio: 1.91 / 1; object-fit: cover; border-radius: 0; border-bottom: 1px solid var(--line); }
+.link-card-text { display: grid; gap: 0.25rem; padding: 0.75rem 1rem; }
+.link-card-title { font-weight: 700; font-size: 1.05rem; line-height: 1.3; overflow-wrap: anywhere; }
+.link-card-description { font-size: 0.9rem; line-height: 1.4; opacity: 0.8; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.link-card-site { display: flex; align-items: center; gap: 0.35rem; margin-top: 0.5rem; padding-top: 0.6rem; border-top: 1px solid var(--line); font-size: 0.85rem; opacity: 0.75; }
+.quote-card { padding: 0.9rem 1rem; display: grid; gap: 0.5rem; }
+.quote-card-author { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; font-size: 0.95rem; }
+.quote-card-author img { width: 1.5rem; height: 1.5rem; border-radius: 50%; }
+.quote-card-author span { opacity: 0.7; }
+.quote-card-text { line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
+.quote-card-image { position: relative; justify-self: start; }
+.quote-card-image img { display: block; max-width: 100%; max-height: 30rem; width: auto; }
+.quote-card-image .hero-play-solid { position: absolute; left: 50%; top: 50%; translate: -50% -50%; color: #fff; filter: drop-shadow(0 1px 6px #000a); }
+.billboard .link-card, .billboard .quote-card { border-color: color-mix(in oklch, currentColor 35%, transparent); font-family: var(--reading); }
+.billboard .link-card img { border-color: color-mix(in oklch, currentColor 35%, transparent); }
+.billboard .link-card:hover, .billboard .quote-card:hover { border-color: currentColor; }
 .pinboard-link { display: grid; gap: 0.15rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .pinboard-link span { font: var(--meta); font-weight: normal; opacity: 0.7; }
-@media (prefers-reduced-motion: reduce) { .link-card { transition: none; } }
+.pinboard-link .pinboard-quote { font: inherit; font-weight: normal; opacity: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .link-card, .quote-card { transition: none; } }
 
 /* Videos from backfilled Bluesky posts play inline */
 .thought-video { display: block; width: 100%; max-width: 38rem; max-height: 34rem; margin-top: 1.25rem; background: #000; border-radius: var(--radius); }
