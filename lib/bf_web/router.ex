@@ -20,6 +20,7 @@ defmodule BrilliantFantasticWeb.Router do
 
     live "/", HomeLive
     live "/blog", BlogLive.Index, :index
+    get "/blog/feed.xml", FeedController, :index
     live "/blog/:id", BlogLive.Show, :show
     live "/jamie/talks/:id/thankyou", TalkLive.Show, :show
     get "/jamie/talks/:id", TalkController, :show

@@ -7,6 +7,12 @@
 
     <link rel="icon" sizes="any" href={~p"/favicon.ico"} />
     <link rel="apple-touch-icon" href={~p"/apple-touch-icon.png"} />
+    <link
+      rel="alternate"
+      type="application/atom+xml"
+      title="Brilliant Fantastic"
+      href={url(~p"/blog/feed.xml")}
+    />
 
     <.live_title default="brilliant fantastic" prefix="brilliant fantastic // ">
       {assigns[:page_title] && String.downcase(assigns[:page_title])}
