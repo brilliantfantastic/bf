@@ -7,8 +7,8 @@
   published: true,
   tags: ["bf", "career"],
   cover_image: %{
-    url: "/images/blog/domain-angel/frame-cancun-offsite.webp",
-    alt: ""
+    url: "/images/blog/domain-angel/domain-angel.webp",
+    alt: "An angel with glowing wings and a halo ringed with .com, .org and .net floats among glowing city spires, holding out a key"
   }
 }
 ---
