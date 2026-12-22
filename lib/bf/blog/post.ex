@@ -7,6 +7,8 @@ defmodule BrilliantFantastic.Blog.Post do
 
   @cover_image_keys [:url, :alt]
 
+  @type t :: %__MODULE__{}
+
   @enforce_keys [:id, :author, :title, :summary, :date, :published]
   defstruct [
     :id,
