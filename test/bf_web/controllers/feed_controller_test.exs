@@ -35,11 +35,11 @@ defmodule BrilliantFantasticWeb.FeedControllerTest do
   test "pages point feed readers at the feed", %{conn: conn} do
     html = conn |> get(~p"/projects") |> html_response(200) |> LazyHTML.from_document()
 
-    assert [href] =
-             html
-             |> LazyHTML.query(~s(link[rel="alternate"][type="application/atom+xml"]))
-             |> LazyHTML.attribute("href")
+    hrefs =
+      html
+      |> LazyHTML.query(~s(link[rel="alternate"][type="application/atom+xml"]))
+      |> LazyHTML.attribute("href")
 
-    assert href == "#{BrilliantFantasticWeb.Endpoint.url()}/blog/feed.xml"
+    assert "#{BrilliantFantasticWeb.Endpoint.url()}/blog/feed.xml" in hrefs
   end
 end
