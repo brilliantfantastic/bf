@@ -36,6 +36,7 @@ defmodule BrilliantFantasticWeb.Router do
       pipe_through :browser
 
       live "/thoughts", ThoughtLive.Index, :index
+      get "/thoughts/feed.xml", ThoughtFeedController, :index
       live "/thoughts/:number", ThoughtLive.Show, :show
     end
   end
