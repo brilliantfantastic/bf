@@ -4,6 +4,8 @@ defmodule BrilliantFantasticWeb.SitemapControllerTest do
   alias BrilliantFantastic.Blog
   alias BrilliantFantastic.Talks
 
+  import BrilliantFantastic.ThoughtsFixtures
+
   test "GET /sitemap.xml returns an XML sitemap", %{conn: conn} do
     conn = get(conn, ~p"/sitemap.xml")
 
@@ -59,5 +61,23 @@ defmodule BrilliantFantasticWeb.SitemapControllerTest do
     for talk <- Talks.all_talks() -- Talks.published_talks() do
       refute body =~ "/jamie/talks/#{talk.id}/thankyou</loc>"
     end
+  end
+
+  test "sitemap lists the Thoughts stream and every Thought with a lastmod", %{conn: conn} do
+    first = thought_fixture(%{number: 1, published_at: ~U[2026-12-01 09:00:00Z]})
+
+    newest =
+      thought_fixture(%{
+        number: 2,
+        published_at: ~U[2026-12-05 09:00:00Z],
+        edited_at: ~U[2026-12-06 09:00:00Z]
+      })
+
+    body = conn |> get(~p"/sitemap.xml") |> response(200)
+    base = BrilliantFantasticWeb.Endpoint.url()
+
+    assert body =~ "<loc>#{base}/thoughts</loc><lastmod>2026-12-06</lastmod>"
+    assert body =~ "<loc>#{base}/thoughts/#{first.number}</loc><lastmod>2026-12-01</lastmod>"
+    assert body =~ "<loc>#{base}/thoughts/#{newest.number}</loc><lastmod>2026-12-06</lastmod>"
   end
 end

@@ -622,6 +622,45 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
     """
   end
 
+  @doc """
+  A Thought as plain HTML for feed readers: no classes, scripts or viewer,
+  and every address absolute. Used by the Thoughts feed.
+  """
+  attr :t, :map, required: true
+
+  def feed_content(assigns) do
+    ~H"""
+    <p :for={paragraph <- paragraphs(text(@t))}>
+      <%= for part <- linkify(paragraph) do %>
+        <%= case part do %>
+          <% {:link, url} -> %>
+            <a href={url}>{site(url)}</a>
+          <% text -> %>
+            {text}
+        <% end %>
+      <% end %>
+    </p>
+    <p :for={image <- @t.images}><img src={media_url(image.key)} alt={image.alt} /></p>
+    <p :if={@t.video}>
+      <video src={media_url(@t.video.key)} poster={media_url(@t.video.poster_key)} controls>
+        <a href={media_url(@t.video.key)}>{@t.video.alt || "Watch the video"}</a>
+      </video>
+    </p>
+    <p :if={@t.link_card}>
+      <a href={@t.link_card.url}>{link_card_label(@t.link_card)}</a>
+    </p>
+    <blockquote :if={@t.quote}>
+      <p>{plain_text(@t.quote.text)}</p>
+      <p>
+        <a href={@t.quote.url}>{@t.quote.name} (@{@t.quote.handle})</a>
+      </p>
+    </blockquote>
+    """
+  end
+
+  defp link_card_label(%{title: title}) when title not in [nil, ""], do: title
+  defp link_card_label(%{url: url}), do: site(url)
+
   # ── Helpers ─────────────────────────────────────────────────────
 
   @doc "The permanent address of a Thought."

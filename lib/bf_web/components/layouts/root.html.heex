@@ -21,6 +21,13 @@
       page_type={assigns[:page_type] || "website"}
       page_article={assigns[:page_article]}
     />
+    <link
+      :if={BrilliantFantastic.Thoughts.enabled?()}
+      rel="alternate"
+      type="application/atom+xml"
+      title="Brilliant Fantastic Thoughts"
+      href={url(~p"/thoughts/feed.xml")}
+    />
 
     <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
     <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
