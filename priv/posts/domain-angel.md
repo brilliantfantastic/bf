@@ -35,7 +35,7 @@ Once the money ended up in my account, I purchased a few more popular scientist 
 
 The two I purchased were sagan.ai (after our boy Carl) and pascal.ai (after our math boy Blaise).
 
-Anguilla does not sell its domains on the cheap. Each .ai domain is about a $250 expenditure per year and you have to purchase them for a minimum of two years. So every 2 years, I was faced with the question of `Do I want to spend $1000 on these domains that I may not use?` Good thing I am bad with money.
+Anguilla does not sell its domains on the cheap. Each .ai domain is about a $250 expenditure per year and you have to purchase them for a minimum of two years. So every 2 years, I was faced with the question of `Do I want to spend $1,000 on these domains that I may not use?` Good thing I am bad with money.
 
 ## An angel came along
 
@@ -49,7 +49,7 @@ One of the parties that emailed me started off with an offer of $7,000. This cau
 
 They wrote back the next day with a follow-up offer of $12,000. Interesting timing. So I replied that I was currently building something around the brand (I was not) and that there was currently a lot of interest in the domain name (there was) and $12k would not make me pivot.
 
-The party replied with `Out of curiosity, what would make you pivot?`. I replied with a sort of tongue-in-cheek response of `Adding a zero would :)`. A throw-away response from them piqued my interest. `It looks like we have been outbid but in the spirit of saving time, we were willing to go up to $40k`.
+The party replied with `Out of curiosity, what would make you pivot?` I replied with a sort of tongue-in-cheek response of `Adding a zero would :)`. A throw-away response from them piqued my interest. `It looks like we have been outbid but in the spirit of saving time, we were willing to go up to $40k`.
 
 Holy shit. This just got entertaining.
 
@@ -69,6 +69,6 @@ First things first, I need to follow my playbook and buy up some more domains.
 
 Secondly, I now have some money that I can bet on myself with.
 
-There is a combination of some software ideas and a few physical items that I would like to build. I am currently exploring what to build.
+There is a combination of some software ideas and a few physical items that I would like to build. I am currently exploring.
 
 More to come. Stay tuned.
