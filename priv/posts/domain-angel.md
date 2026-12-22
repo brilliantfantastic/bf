@@ -3,7 +3,7 @@
   author: "Jamie Wright",
   slug: "domain-angel",
   summary: "An angel has appeared to help my stress and anxiety",
-  date: "2026-12-12",
+  date: "2026-12-14",
   published: true,
   tags: ["bf", "career"],
   cover_image: %{
