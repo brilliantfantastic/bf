@@ -1,10 +1,10 @@
 defmodule BrilliantFantasticWeb.UserAuthTest do
   use BrilliantFantasticWeb.ConnCase, async: true
 
-  alias Phoenix.LiveView
   alias BrilliantFantastic.Accounts
   alias BrilliantFantastic.Accounts.Scope
   alias BrilliantFantasticWeb.UserAuth
+  alias Phoenix.LiveView
 
   import BrilliantFantastic.AccountsFixtures
 
