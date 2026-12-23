@@ -56,6 +56,20 @@ custom classes must fully style the input
 - Focus on **delightful details** like hover effects, loading states, and smooth page transitions
 
 
+<!-- phoenix-gen-auth-start -->
+## Authentication
+
+Admin sign-in was generated with `phx.gen.auth` and trimmed to magic links only. One address, `config :bf, :admin_email` in `config/config.exs`, can sign in; a request for any other address gets the same reply and sends nothing. There are no passwords, no registration and no settings pages. Sessions last about 60 days, and every sign-in remembers the device.
+
+- `phx.gen.auth` assigns `@current_scope`, **not** `@current_user`. Use `@current_scope.user` in templates and LiveViews
+- The `:browser` pipeline runs `:fetch_current_scope_for_user`, so controllers always have `current_scope`
+- Everything under `/admin` requires sign-in, except the sign-in pages. The `/admin` scopes in `router.ex` must stay **above** the `/:year/:event` short talk route, which matches any two-segment path
+- Put a new admin LiveView in the existing `live_session :admin` block (scope piped through `[:browser, :require_authenticated_user]`). Put an admin controller route in that same scope, outside the `live_session`
+- **Never** duplicate a `live_session` name: add routes to the existing `:admin` or `:admin_sign_in` block
+- **Always** tell the user which scope, `live_session` and pipeline a new route goes in, and why
+
+<!-- phoenix-gen-auth-end -->
+
 <!-- usage-rules-start -->
 
 <!-- phoenix:elixir-start -->

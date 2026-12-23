@@ -7,6 +7,19 @@
 # General application configuration
 import Config
 
+config :bf, :scopes,
+  user: [
+    default: true,
+    module: BrilliantFantastic.Accounts.Scope,
+    assign_key: :current_scope,
+    access_path: [:user, :id],
+    schema_key: :user_id,
+    schema_type: :id,
+    schema_table: :users,
+    test_data_fixture: BrilliantFantastic.AccountsFixtures,
+    test_setup_helper: :register_and_log_in_user
+  ]
+
 config :bf,
   namespace: BrilliantFantastic,
   ecto_repos: [BrilliantFantastic.Repo],
@@ -14,6 +27,9 @@ config :bf,
   contact_to_email: "me@bf.lol",
   contact_to_name: "Jamie Wright",
   contact_from_email: "noreply@bf.lol",
+  # The only address that can sign in to /admin. Sign-in requests for any
+  # other address get the same reply and send nothing.
+  admin_email: "jamie@bf.lol",
   # Shows the "Available" sign hanging under the For Hire nav link.
   # Overridden at runtime by the AVAILABLE_FOR_HIRE env var.
   available_for_hire: false,
