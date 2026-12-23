@@ -18,6 +18,11 @@ config :bf, BrilliantFantasticWeb.Endpoint,
     hosts: ["localhost", "127.0.0.1"]
   ]
 
+# Run pending migrations when the app starts, before the endpoint serves
+# requests. The old release keeps serving until then, so migrations must
+# work with the previous release's code too.
+config :bf, migrate_on_startup: true
+
 # Configure Swoosh API Client
 config :swoosh, api_client: Swoosh.ApiClient.Req
 

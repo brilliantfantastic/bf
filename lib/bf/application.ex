@@ -10,6 +10,11 @@ defmodule BrilliantFantastic.Application do
     children = [
       BrilliantFantasticWeb.Telemetry,
       BrilliantFantastic.Repo,
+      # Runs pending migrations before anything below starts, so a new
+      # deploy only serves requests once the database matches its code.
+      {Ecto.Migrator,
+       repos: Application.fetch_env!(:bf, :ecto_repos),
+       skip: not Application.get_env(:bf, :migrate_on_startup, false)},
       {DNSCluster, query: Application.get_env(:bf, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: BrilliantFantastic.PubSub},
       # Start a worker by calling: BrilliantFantastic.Worker.start_link(arg)
