@@ -1,0 +1,114 @@
+defmodule BrilliantFantastic.Accounts do
+  @moduledoc """
+  Sign-in for the one admin. There are no passwords and no registration: the
+  address in `config :bf, :admin_email` asks for a magic link, and following
+  it starts a session that lasts about 60 days.
+  """
+
+  import Ecto.Query, warn: false
+  alias BrilliantFantastic.Repo
+
+  alias BrilliantFantastic.Accounts.{User, UserNotifier, UserToken}
+
+  @doc """
+  The address allowed to sign in.
+  """
+  def admin_email, do: Application.fetch_env!(:bf, :admin_email)
+
+  @doc """
+  Returns true when `email` is the admin address, ignoring case and
+  surrounding spaces.
+  """
+  def admin_email?(email) when is_binary(email) do
+    normalize(email) == normalize(admin_email())
+  end
+
+  def admin_email?(_), do: false
+
+  defp normalize(email), do: email |> String.trim() |> String.downcase()
+
+  @doc """
+  Emails a sign-in link to `email` if it is the admin address, creating the
+  user row the first time. Any other address sends nothing. Always returns
+  `:ok`, so callers can't tell the two apart.
+  """
+  def deliver_sign_in_link(email, magic_link_url_fun) when is_function(magic_link_url_fun, 1) do
+    if admin_email?(email) do
+      user = get_or_create_admin!()
+      {encoded_token, user_token} = UserToken.build_email_token(user, "login")
+      Repo.insert!(user_token)
+      {:ok, _email} = UserNotifier.deliver_sign_in_link(user, magic_link_url_fun.(encoded_token))
+    end
+
+    :ok
+  end
+
+  defp get_or_create_admin! do
+    email = admin_email()
+
+    Repo.get_by(User, email: email) ||
+      Repo.insert!(User.email_changeset(%User{}, %{email: email}))
+  end
+
+  @doc """
+  Gets the admin user for a magic link token without using it up, or nil.
+  """
+  def get_user_by_magic_link_token(token) do
+    with {:ok, query} <- UserToken.verify_magic_link_token_query(token),
+         {%User{} = user, _token} <- Repo.one(query),
+         true <- admin_email?(user.email) do
+      user
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  Signs in with a magic link token, using it up.
+  """
+  def sign_in_by_magic_link(token) do
+    with {:ok, query} <- UserToken.verify_magic_link_token_query(token),
+         {%User{} = user, user_token} <- Repo.one(query),
+         true <- admin_email?(user.email) do
+      Repo.delete!(user_token)
+      {:ok, user}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  ## Session
+
+  @doc """
+  Generates a session token.
+  """
+  def generate_user_session_token(user) do
+    {token, user_token} = UserToken.build_session_token(user)
+    Repo.insert!(user_token)
+    token
+  end
+
+  @doc """
+  Gets the user with the given signed token.
+
+  Returns `{user, token_inserted_at}` while the token is valid and the user is
+  still the admin address, otherwise nil. Changing `:admin_email` ends every
+  session for the old address.
+  """
+  def get_user_by_session_token(token) do
+    {:ok, query} = UserToken.verify_session_token_query(token)
+
+    case Repo.one(query) do
+      {%User{} = user, _inserted_at} = found -> if admin_email?(user.email), do: found
+      nil -> nil
+    end
+  end
+
+  @doc """
+  Deletes the signed token with the given context.
+  """
+  def delete_user_session_token(token) do
+    Repo.delete_all(from(UserToken, where: [token: ^token, context: "session"]))
+    :ok
+  end
+end

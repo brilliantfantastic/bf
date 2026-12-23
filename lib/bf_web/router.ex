@@ -1,6 +1,8 @@
 defmodule BrilliantFantasticWeb.Router do
   use BrilliantFantasticWeb, :router
 
+  import BrilliantFantasticWeb.UserAuth
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
@@ -8,6 +10,7 @@ defmodule BrilliantFantasticWeb.Router do
     plug :put_root_layout, html: {BrilliantFantasticWeb.Layouts, :root}
     plug :protect_from_forgery
     plug :put_secure_browser_headers
+    plug :fetch_current_scope_for_user
     plug BrilliantFantasticWeb.Plugs.PreferencesPlug
   end
 
@@ -60,6 +63,31 @@ defmodule BrilliantFantasticWeb.Router do
 
       live_dashboard "/dashboard", metrics: BrilliantFantasticWeb.Telemetry
       forward "/mailbox", Plug.Swoosh.MailboxPreview
+    end
+  end
+
+  # Admin. Sign-in is by magic link for the one address in
+  # `config :bf, :admin_email`. These routes sit above the short talk URLs
+  # because /admin/sign-in and /admin/thoughts are two-segment paths too.
+  scope "/admin", BrilliantFantasticWeb do
+    pipe_through :browser
+
+    live_session :admin_sign_in,
+      on_mount: [{BrilliantFantasticWeb.UserAuth, :mount_current_scope}] do
+      live "/sign-in", UserLive.Login, :new
+      live "/sign-in/:token", UserLive.Confirmation, :new
+    end
+
+    post "/sign-in", UserSessionController, :create
+    delete "/sign-out", UserSessionController, :delete
+  end
+
+  scope "/admin", BrilliantFantasticWeb do
+    pipe_through [:browser, :require_authenticated_user]
+
+    live_session :admin,
+      on_mount: [{BrilliantFantasticWeb.UserAuth, :require_authenticated}] do
+      live "/thoughts", Admin.ThoughtsLive, :index
     end
   end
 
