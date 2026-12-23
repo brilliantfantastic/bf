@@ -134,6 +134,7 @@ defmodule BrilliantFantastic.ThoughtsFixtures do
   defp echo(n) do
     %{
       platform: "Bluesky",
+      state: :published,
       url: "https://bsky.app/profile/bf.lol/post/test#{n}",
       platform_id: "at://did:plc:test/app.bsky.feed.post/test#{n}"
     }

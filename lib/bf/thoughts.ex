@@ -3,14 +3,13 @@ defmodule BrilliantFantastic.Thoughts do
   Thoughts: short messages by Jamie whose copy of record lives on the site.
 
   They're stored in Postgres. The pages are only routed where
-  `config :bf, :thoughts_enabled` is true.
+  `config :bf, :thoughts_enabled` is true. Everything here is for the public
+  pages, so it leaves out deleted Thoughts and Echoes that aren't published.
   """
   import Ecto.Query
 
   alias BrilliantFantastic.Repo
-  alias BrilliantFantastic.Thoughts.Thought
-
-  @preloads [:echoes, :follows]
+  alias BrilliantFantastic.Thoughts.{Echo, Thought}
 
   @doc "Whether the Thoughts pages are on."
   @spec enabled?() :: boolean()
@@ -19,19 +18,19 @@ defmodule BrilliantFantastic.Thoughts do
   @doc "All Thoughts, newest first."
   @spec list() :: [Thought.t()]
   def list do
-    Thought |> order_by(desc: :number) |> preload(^@preloads) |> Repo.all()
+    live() |> order_by(desc: :number) |> preload(^preloads()) |> Repo.all()
   end
 
   @doc "The newest `count` Thoughts."
   @spec recent(non_neg_integer()) :: [Thought.t()]
   def recent(count) do
-    Thought |> order_by(desc: :number) |> limit(^count) |> preload(^@preloads) |> Repo.all()
+    live() |> order_by(desc: :number) |> limit(^count) |> preload(^preloads()) |> Repo.all()
   end
 
   @doc "Finds a Thought by its number, or returns nil."
   @spec get_by_number(integer()) :: Thought.t() | nil
   def get_by_number(number) do
-    Thought |> Repo.get_by(number: number) |> Repo.preload(@preloads)
+    live() |> Repo.get_by(number: number) |> Repo.preload(preloads())
   end
 
   @doc "The whole chain of follow-ups a Thought belongs to, oldest first."
@@ -59,18 +58,18 @@ defmodule BrilliantFantastic.Thoughts do
   @doc "The Thought that follows up on this one, if any."
   @spec follow_up(Thought.t()) :: Thought.t() | nil
   def follow_up(thought) do
-    Thought
+    live()
     |> where(follows_id: ^thought.id)
     |> order_by(:number)
     |> limit(1)
-    |> preload(^@preloads)
+    |> preload(^preloads())
     |> Repo.one()
   end
 
   @doc "The Thought published just after this one, if any."
   @spec newer(Thought.t()) :: Thought.t() | nil
   def newer(thought) do
-    Thought
+    live()
     |> where([t], t.number > ^thought.number)
     |> order_by(:number)
     |> limit(1)
@@ -80,19 +79,28 @@ defmodule BrilliantFantastic.Thoughts do
   @doc "The Thought published just before this one, if any."
   @spec older(Thought.t()) :: Thought.t() | nil
   def older(thought) do
-    Thought
+    live()
     |> where([t], t.number < ^thought.number)
     |> order_by(desc: :number)
     |> limit(1)
     |> Repo.one()
   end
 
+  defp live, do: where(Thought, [t], is_nil(t.deleted_at))
+
+  defp preloads do
+    [
+      echoes: where(Echo, state: :published),
+      follows: live()
+    ]
+  end
+
   defp root(%Thought{follows_id: nil} = thought), do: thought
 
   defp root(thought) do
-    case Repo.get(Thought, thought.follows_id) do
+    case Repo.get(live(), thought.follows_id) do
       nil -> thought
-      parent -> parent |> Repo.preload(@preloads) |> root()
+      parent -> parent |> Repo.preload(preloads()) |> root()
     end
   end
 

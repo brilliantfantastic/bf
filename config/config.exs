@@ -24,6 +24,15 @@ config :bf,
   media_bucket: "media.bf.lol",
   media_endpoint: "https://t3.storage.dev"
 
+# Background jobs. The PG notifier talks over Erlang distribution instead of
+# Postgres LISTEN/NOTIFY, so it doesn't hold one of the database's few
+# connections. One `echoes` queue sends one Echo at a time.
+config :bf, Oban,
+  repo: BrilliantFantastic.Repo,
+  notifier: Oban.Notifiers.PG,
+  queues: [echoes: 1],
+  plugins: [Oban.Plugins.Pruner]
+
 # Configure the endpoint
 config :bf, BrilliantFantasticWeb.Endpoint,
   url: [host: "localhost"],
