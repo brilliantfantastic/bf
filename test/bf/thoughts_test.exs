@@ -43,4 +43,43 @@ defmodule BrilliantFantastic.ThoughtsTest do
     assert Thoughts.newer(second).number == newest.number
     assert Thoughts.newer(newest) == nil
   end
+
+  describe "deleted Thoughts" do
+    setup %{stream: %{chain: [first, second, third]}} do
+      Repo.update!(Ecto.Changeset.change(second, deleted_at: DateTime.utc_now(:second)))
+      %{first: first, deleted: second, third: third}
+    end
+
+    test "are left out of list/0, recent/1 and get_by_number/1", %{deleted: deleted} do
+      refute Enum.any?(Thoughts.list(), &(&1.id == deleted.id))
+      refute Enum.any?(Thoughts.recent(100), &(&1.id == deleted.id))
+      refute Thoughts.get_by_number(deleted.number)
+    end
+
+    test "are skipped by newer/1, older/1 and follow_up/1", %{first: first, third: third} do
+      assert Thoughts.newer(first).id == third.id
+      assert Thoughts.older(third).id == first.id
+      refute Thoughts.follow_up(first)
+    end
+
+    test "aren't shown as the Thought a follow-up follows", %{third: third} do
+      assert Thoughts.get_by_number(third.number).follows == nil
+    end
+  end
+
+  test "only published Echoes are shown" do
+    thought =
+      thought_fixture(%{
+        echoes: [
+          %{
+            platform: "Bluesky",
+            state: :published,
+            url: "https://bsky.app/profile/bf.lol/post/x"
+          },
+          %{platform: "LinkedIn", state: :pending}
+        ]
+      })
+
+    assert [%{platform: "Bluesky"}] = Thoughts.get_by_number(thought.number).echoes
+  end
 end

@@ -6,6 +6,7 @@ defmodule BrilliantFantastic.Thoughts.Thought do
   Thought this one follows up on, if any. Its photos, video, link preview
   and quoted post are stored with it; media is referred to by key (see
   `BrilliantFantastic.Media`). `echoes` are its copies on other platforms.
+  A deleted Thought has `deleted_at` set and is left out of public pages.
   """
   use Ecto.Schema
 
@@ -20,6 +21,8 @@ defmodule BrilliantFantastic.Thoughts.Thought do
     field :body, :string, default: ""
     field :published_at, :utc_datetime
     field :edited_at, :utc_datetime
+    # Set when Jamie deletes it. The row stays so its number is never reused.
+    field :deleted_at, :utc_datetime
 
     belongs_to :follows, __MODULE__
     has_many :echoes, Echo, on_replace: :delete
