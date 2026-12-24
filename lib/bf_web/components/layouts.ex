@@ -123,6 +123,10 @@ defmodule BrilliantFantasticWeb.Layouts do
         <span class="text-sm tracking-wide text-base-content/60">admin</span>
       </div>
       <div :if={@current_scope} class="flex-none flex items-center gap-4">
+        <nav id="admin-nav" class="flex items-center gap-1 text-sm">
+          <.link navigate={~p"/admin/thoughts"} class="btn btn-ghost btn-sm">Thoughts</.link>
+          <.link navigate={~p"/admin/connections"} class="btn btn-ghost btn-sm">Connections</.link>
+        </nav>
         <span class="text-sm text-base-content/60">{@current_scope.user.email}</span>
         <.link
           id="sign-out-link"
