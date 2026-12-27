@@ -14,7 +14,7 @@ defmodule BrilliantFantasticWeb.UserSessionController do
       {:error, :not_found} ->
         conn
         |> put_flash(:error, "That link is invalid or has expired.")
-        |> redirect(to: ~p"/admin/sign-in")
+        |> redirect(to: ~p"/admin/login")
     end
   end
 

@@ -206,7 +206,7 @@ defmodule BrilliantFantasticWeb.UserAuth do
       socket =
         socket
         |> Phoenix.LiveView.put_flash(:error, "Sign in to see that page.")
-        |> Phoenix.LiveView.redirect(to: ~p"/admin/sign-in")
+        |> Phoenix.LiveView.redirect(to: ~p"/admin/login")
 
       {:halt, socket}
     end
@@ -236,7 +236,7 @@ defmodule BrilliantFantasticWeb.UserAuth do
       conn
       |> put_flash(:error, "Sign in to see that page.")
       |> maybe_store_return_to()
-      |> redirect(to: ~p"/admin/sign-in")
+      |> redirect(to: ~p"/admin/login")
       |> halt()
     end
   end

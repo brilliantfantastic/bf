@@ -22,7 +22,7 @@ defmodule BrilliantFantasticWeb.UserLive.Confirmation do
           id="confirm-sign-in-form"
           phx-submit="submit"
           phx-mounted={JS.focus_first()}
-          action={~p"/admin/sign-in"}
+          action={~p"/admin/login"}
           phx-trigger-action={@trigger_submit}
         >
           <input type="hidden" name={@form[:token].name} value={@form[:token].value} />
@@ -50,7 +50,7 @@ defmodule BrilliantFantasticWeb.UserLive.Confirmation do
       {:ok,
        socket
        |> put_flash(:error, "That link is invalid or has expired.")
-       |> push_navigate(to: ~p"/admin/sign-in")}
+       |> push_navigate(to: ~p"/admin/login")}
     end
   end
 

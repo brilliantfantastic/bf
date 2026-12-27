@@ -13,14 +13,14 @@ defmodule BrilliantFantasticWeb.UserLive.ConfirmationTest do
   test "opening the link does not use it up", %{conn: conn, user: user} do
     {token, _} = generate_user_magic_link_token(user)
 
-    {:ok, lv, _html} = live(conn, ~p"/admin/sign-in/#{token}")
+    {:ok, lv, _html} = live(conn, ~p"/admin/login/#{token}")
     assert has_element?(lv, "#confirm-sign-in-form")
     assert Accounts.get_user_by_magic_link_token(token)
   end
 
   test "pressing sign in signs in and uses up the link", %{conn: conn, user: user} do
     {token, _} = generate_user_magic_link_token(user)
-    {:ok, lv, _html} = live(conn, ~p"/admin/sign-in/#{token}")
+    {:ok, lv, _html} = live(conn, ~p"/admin/login/#{token}")
 
     form = form(lv, "#confirm-sign-in-form", %{"user" => %{"token" => token}})
     render_submit(form)
@@ -34,9 +34,9 @@ defmodule BrilliantFantasticWeb.UserLive.ConfirmationTest do
 
   test "an invalid link sends you back to sign in", %{conn: conn} do
     {:error, {:live_redirect, %{to: path, flash: flash}}} =
-      live(conn, ~p"/admin/sign-in/invalid-token")
+      live(conn, ~p"/admin/login/invalid-token")
 
-    assert path == ~p"/admin/sign-in"
+    assert path == ~p"/admin/login"
     assert flash["error"] =~ "invalid or has expired"
   end
 end

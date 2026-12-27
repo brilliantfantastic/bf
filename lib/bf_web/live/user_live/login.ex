@@ -51,12 +51,12 @@ defmodule BrilliantFantasticWeb.UserLive.Login do
 
   @impl true
   def handle_event("submit", %{"user" => %{"email" => email}}, socket) do
-    :ok = Accounts.deliver_sign_in_link(email, &url(~p"/admin/sign-in/#{&1}"))
+    :ok = Accounts.deliver_sign_in_link(email, &url(~p"/admin/login/#{&1}"))
 
     {:noreply,
      socket
      |> put_flash(:info, "Check your email for a sign-in link.")
-     |> push_navigate(to: ~p"/admin/sign-in")}
+     |> push_navigate(to: ~p"/admin/login")}
   end
 
   defp local_mail_adapter? do

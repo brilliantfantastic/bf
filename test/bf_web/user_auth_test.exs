@@ -278,7 +278,7 @@ defmodule BrilliantFantasticWeb.UserAuthTest do
       conn = conn |> fetch_flash() |> UserAuth.require_authenticated_user([])
       assert conn.halted
 
-      assert redirected_to(conn) == ~p"/admin/sign-in"
+      assert redirected_to(conn) == ~p"/admin/login"
       assert Phoenix.Flash.get(conn.assigns.flash, :error) == "Sign in to see that page."
     end
 

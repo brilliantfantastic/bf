@@ -5,7 +5,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLiveTest do
 
   test "requires sign-in", %{conn: conn} do
     conn = get(conn, ~p"/admin/thoughts")
-    assert redirected_to(conn) == ~p"/admin/sign-in"
+    assert redirected_to(conn) == ~p"/admin/login"
   end
 
   describe "signed in" do

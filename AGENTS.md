@@ -63,7 +63,7 @@ Admin sign-in was generated with `phx.gen.auth` and trimmed to magic links only.
 
 - `phx.gen.auth` assigns `@current_scope`, **not** `@current_user`. Use `@current_scope.user` in templates and LiveViews
 - The `:browser` pipeline runs `:fetch_current_scope_for_user`, so controllers always have `current_scope`
-- Everything under `/admin` requires sign-in, except the sign-in pages. The `/admin` scopes in `router.ex` must stay **above** the `/:year/:event` short talk route, which matches any two-segment path
+- Everything under `/admin` requires sign-in, except the login pages (`/admin/login`). `/admin` itself redirects to `/admin/thoughts`, or to `/admin/login` when signed out. The `/admin` scopes in `router.ex` must stay **above** the `/:year/:event` short talk route, which matches any two-segment path
 - Put a new admin LiveView in the existing `live_session :admin` block (scope piped through `[:browser, :require_authenticated_user]`). Put an admin controller route in that same scope, outside the `live_session`
 - **Never** duplicate a `live_session` name: add routes to the existing `:admin` or `:admin_sign_in` block
 - **Always** tell the user which scope, `live_session` and pipeline a new route goes in, and why

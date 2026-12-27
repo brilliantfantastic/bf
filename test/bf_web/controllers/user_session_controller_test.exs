@@ -7,11 +7,11 @@ defmodule BrilliantFantasticWeb.UserSessionControllerTest do
     %{user: user_fixture()}
   end
 
-  describe "POST /admin/sign-in" do
+  describe "POST /admin/login" do
     test "signs in with a valid magic link token", %{conn: conn, user: user} do
       {token, _hashed_token} = generate_user_magic_link_token(user)
 
-      conn = post(conn, ~p"/admin/sign-in", %{"user" => %{"token" => token}})
+      conn = post(conn, ~p"/admin/login", %{"user" => %{"token" => token}})
 
       assert get_session(conn, :user_token)
       assert conn.resp_cookies["_brilliant_fantastic_web_user_remember_me"]
@@ -19,10 +19,10 @@ defmodule BrilliantFantasticWeb.UserSessionControllerTest do
     end
 
     test "rejects an invalid token", %{conn: conn} do
-      conn = post(conn, ~p"/admin/sign-in", %{"user" => %{"token" => "invalid"}})
+      conn = post(conn, ~p"/admin/login", %{"user" => %{"token" => "invalid"}})
 
       refute get_session(conn, :user_token)
-      assert redirected_to(conn) == ~p"/admin/sign-in"
+      assert redirected_to(conn) == ~p"/admin/login"
     end
   end
 
