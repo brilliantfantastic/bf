@@ -1,6 +1,8 @@
 defmodule BrilliantFantastic.Repo.Migrations.AddEchoStates do
   use Ecto.Migration
 
+  import Ecto.Query
+
   @states ~w(pending sending published failed uncertain removed deleting deleted delete_failed)
 
   def change do
@@ -16,24 +18,34 @@ defmodule BrilliantFantastic.Repo.Migrations.AddEchoStates do
       modify :url, :text, null: true, from: {:text, null: false}
     end
 
-    execute "ALTER TABLE echoes ALTER COLUMN state SET DEFAULT 'pending'",
-            "ALTER TABLE echoes ALTER COLUMN state SET DEFAULT 'published'"
+    alter table(:echoes) do
+      modify :state, :string,
+        null: false,
+        default: "pending",
+        from: {:string, null: false, default: "published"}
+    end
 
     create constraint(:echoes, :state_is_known,
              check: "state IN (#{Enum.map_join(@states, ", ", &"'#{&1}'")})"
            )
 
-    # Each stored Bluesky Echo is a single post: give it one part, keyed by
-    # the record key at the end of its AT URI.
-    execute """
-            UPDATE echoes
-            SET parts = jsonb_build_array(jsonb_build_object(
-              'key', regexp_replace(platform_id, '^.*/', ''),
-              'uri', platform_id,
-              'url', url
-            ))
-            WHERE platform_id LIKE 'at://%'
-            """,
-            ""
+    execute(&backfill_bluesky_parts/0, fn -> :ok end)
+  end
+
+  # Each stored Bluesky Echo is a single post: give it one part, keyed by
+  # the record key at the end of its AT URI. Rolling back drops `parts`, so
+  # there's nothing to undo.
+  defp backfill_bluesky_parts do
+    from(e in "echoes",
+      where: like(e.platform_id, "at://%"),
+      select: {e.id, e.platform_id, e.url}
+    )
+    |> repo().all()
+    |> Enum.each(fn {id, uri, url} ->
+      part = %{key: uri |> String.split("/") |> List.last(), uri: uri, url: url}
+
+      from(e in "echoes", where: e.id == ^id)
+      |> repo().update_all(set: [parts: [part]])
+    end)
   end
 end

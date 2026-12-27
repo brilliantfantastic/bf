@@ -18,19 +18,23 @@ defmodule BrilliantFantastic.Thoughts do
   @doc "All Thoughts, newest first."
   @spec list() :: [Thought.t()]
   def list do
-    live() |> order_by(desc: :number) |> preload(^preloads()) |> Repo.all()
+    not_deleted() |> order_by(desc: :number) |> preload(^preloads()) |> Repo.all()
   end
 
   @doc "The newest `count` Thoughts."
   @spec recent(non_neg_integer()) :: [Thought.t()]
   def recent(count) do
-    live() |> order_by(desc: :number) |> limit(^count) |> preload(^preloads()) |> Repo.all()
+    not_deleted()
+    |> order_by(desc: :number)
+    |> limit(^count)
+    |> preload(^preloads())
+    |> Repo.all()
   end
 
   @doc "Finds a Thought by its number, or returns nil."
   @spec get_by_number(integer()) :: Thought.t() | nil
   def get_by_number(number) do
-    live() |> Repo.get_by(number: number) |> Repo.preload(preloads())
+    not_deleted() |> Repo.get_by(number: number) |> Repo.preload(preloads())
   end
 
   @doc "The whole chain of follow-ups a Thought belongs to, oldest first."
@@ -58,7 +62,7 @@ defmodule BrilliantFantastic.Thoughts do
   @doc "The Thought that follows up on this one, if any."
   @spec follow_up(Thought.t()) :: Thought.t() | nil
   def follow_up(thought) do
-    live()
+    not_deleted()
     |> where(follows_id: ^thought.id)
     |> order_by(:number)
     |> limit(1)
@@ -69,7 +73,7 @@ defmodule BrilliantFantastic.Thoughts do
   @doc "The Thought published just after this one, if any."
   @spec newer(Thought.t()) :: Thought.t() | nil
   def newer(thought) do
-    live()
+    not_deleted()
     |> where([t], t.number > ^thought.number)
     |> order_by(:number)
     |> limit(1)
@@ -79,26 +83,26 @@ defmodule BrilliantFantastic.Thoughts do
   @doc "The Thought published just before this one, if any."
   @spec older(Thought.t()) :: Thought.t() | nil
   def older(thought) do
-    live()
+    not_deleted()
     |> where([t], t.number < ^thought.number)
     |> order_by(desc: :number)
     |> limit(1)
     |> Repo.one()
   end
 
-  defp live, do: where(Thought, [t], is_nil(t.deleted_at))
+  defp not_deleted, do: where(Thought, [t], is_nil(t.deleted_at))
 
   defp preloads do
     [
       echoes: where(Echo, state: :published),
-      follows: live()
+      follows: not_deleted()
     ]
   end
 
   defp root(%Thought{follows_id: nil} = thought), do: thought
 
   defp root(thought) do
-    case Repo.get(live(), thought.follows_id) do
+    case Repo.get(not_deleted(), thought.follows_id) do
       nil -> thought
       parent -> parent |> Repo.preload(preloads()) |> root()
     end

@@ -13,7 +13,7 @@ defmodule BrilliantFantastic.Thoughts.Echo do
     * `sending`: being sent
     * `published`: on the platform
     * `failed`: gave up sending; waits for a retry
-    * `uncertain`: may or may not have posted (LinkedIn only); waits for Jamie
+    * `uncertain`: may or may not have posted (LinkedIn only); waits for an admin
     * `removed`: gone from the platform without us deleting it
     * `deleting`: being deleted from the platform
     * `deleted`: deleted from the platform

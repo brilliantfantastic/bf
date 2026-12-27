@@ -21,7 +21,6 @@ defmodule BrilliantFantastic.Thoughts.Thought do
     field :body, :string, default: ""
     field :published_at, :utc_datetime
     field :edited_at, :utc_datetime
-    # Set when Jamie deletes it. The row stays so its number is never reused.
     field :deleted_at, :utc_datetime
 
     belongs_to :follows, __MODULE__
