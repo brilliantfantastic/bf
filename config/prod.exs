@@ -23,6 +23,13 @@ config :bf, BrilliantFantasticWeb.Endpoint,
 # work with the previous release's code too.
 config :bf, migrate_on_startup: true
 
+# Gigalixir's free database allows 2 connections in all, so POOL_SIZE is 1
+# (the old and new pods hold one each during a deploy). Ecto's migration
+# lock needs a second connection, so it's off. Without it, two pods
+# starting at once could both try a migration; the loser's transaction
+# fails, the pod restarts, and finds nothing left to run.
+config :bf, BrilliantFantastic.Repo, migration_lock: false
+
 # Configure Swoosh API Client
 config :swoosh, api_client: Swoosh.ApiClient.Req
 
