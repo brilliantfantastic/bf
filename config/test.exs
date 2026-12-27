@@ -21,6 +21,9 @@ config :bf, BrilliantFantasticWeb.Endpoint,
   secret_key_base: "JqyionP0j5VFwmcVGMMFiStg9O0X+ieRpBNWVbMPRRG69Pw1GkmMu8hp43i7O1gr",
   server: false
 
+# Jobs are only inserted in tests; run them with Oban.Testing helpers.
+config :bf, Oban, testing: :manual
+
 # In test we don't send emails
 config :bf, BrilliantFantastic.Mailer, adapter: Swoosh.Adapters.Test
 

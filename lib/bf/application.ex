@@ -17,6 +17,7 @@ defmodule BrilliantFantastic.Application do
        skip: not Application.get_env(:bf, :migrate_on_startup, false)},
       {DNSCluster, query: Application.get_env(:bf, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: BrilliantFantastic.PubSub},
+      {Oban, Application.fetch_env!(:bf, Oban)},
       # Start a worker by calling: BrilliantFantastic.Worker.start_link(arg)
       # {BrilliantFantastic.Worker, arg},
       # Start to serve requests, typically the last entry
