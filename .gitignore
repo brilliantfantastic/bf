@@ -49,3 +49,6 @@ npm-debug.log
 !/priv/photos_source/brilliant/.gitkeep
 !/priv/photos_source/fantastic/.gitkeep
 
+
+# Dialyzer's PLT cache (CI caches it on its own).
+/priv/plts/
