@@ -6,6 +6,8 @@ defmodule BrilliantFantastic.Accounts.User do
   use Ecto.Schema
   import Ecto.Changeset
 
+  @type t :: %__MODULE__{}
+
   schema "users" do
     field :email, :string
     field :authenticated_at, :utc_datetime, virtual: true

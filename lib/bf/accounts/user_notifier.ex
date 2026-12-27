@@ -4,15 +4,17 @@ defmodule BrilliantFantastic.Accounts.UserNotifier do
   """
   import Swoosh.Email
 
+  alias BrilliantFantastic.Accounts.User
   alias BrilliantFantastic.Mailer
 
   @doc """
   Delivers a magic link for signing in to `/admin`.
   """
-  def deliver_sign_in_link(user, url) do
-    email =
+  @spec deliver_sign_in_link(User.t(), String.t()) :: {:ok, Swoosh.Email.t()} | {:error, term()}
+  def deliver_sign_in_link(%User{email: email}, url) do
+    message =
       new()
-      |> to(user.email)
+      |> to(email)
       |> from({"Brilliant Fantastic", Application.get_env(:bf, :contact_from_email)})
       |> subject("Sign in to Brilliant Fantastic")
       |> text_body("""
@@ -24,8 +26,8 @@ defmodule BrilliantFantastic.Accounts.UserNotifier do
       you can ignore this email.
       """)
 
-    with {:ok, _metadata} <- Mailer.deliver(email) do
-      {:ok, email}
+    with {:ok, _metadata} <- Mailer.deliver(message) do
+      {:ok, message}
     end
   end
 end
