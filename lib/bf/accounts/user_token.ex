@@ -1,7 +1,7 @@
 defmodule BrilliantFantastic.Accounts.UserToken do
   use Ecto.Schema
   import Ecto.Query
-  alias BrilliantFantastic.Accounts.UserToken
+  alias BrilliantFantastic.Accounts.{User, UserToken}
 
   @hash_algorithm :sha256
   @rand_size 32
@@ -17,7 +17,7 @@ defmodule BrilliantFantastic.Accounts.UserToken do
     field :context, :string
     field :sent_to, :string
     field :authenticated_at, :utc_datetime
-    belongs_to :user, BrilliantFantastic.Accounts.User
+    belongs_to :user, User
 
     timestamps(type: :utc_datetime, updated_at: false)
   end
@@ -41,10 +41,17 @@ defmodule BrilliantFantastic.Accounts.UserToken do
   and devices in the UI and allow users to explicitly expire any
   session they deem invalid.
   """
-  def build_session_token(user) do
+  def build_session_token(%User{id: user_id, authenticated_at: authenticated_at}) do
     token = :crypto.strong_rand_bytes(@rand_size)
-    dt = user.authenticated_at || DateTime.utc_now(:second)
-    {token, %UserToken{token: token, context: "session", user_id: user.id, authenticated_at: dt}}
+    authenticated_at = authenticated_at || DateTime.utc_now(:second)
+
+    {token,
+     %UserToken{
+       token: token,
+       context: "session",
+       user_id: user_id,
+       authenticated_at: authenticated_at
+     }}
   end
 
   @doc """
@@ -73,11 +80,7 @@ defmodule BrilliantFantastic.Accounts.UserToken do
   which means anyone with read-only access to the database cannot directly use
   the token in the application to gain access.
   """
-  def build_email_token(user, context) do
-    build_hashed_token(user, context, user.email)
-  end
-
-  defp build_hashed_token(user, context, sent_to) do
+  def build_email_token(%User{id: user_id, email: email}, context) do
     token = :crypto.strong_rand_bytes(@rand_size)
     hashed_token = :crypto.hash(@hash_algorithm, token)
 
@@ -85,8 +88,8 @@ defmodule BrilliantFantastic.Accounts.UserToken do
      %UserToken{
        token: hashed_token,
        context: context,
-       sent_to: sent_to,
-       user_id: user.id
+       sent_to: email,
+       user_id: user_id
      }}
   end
 
