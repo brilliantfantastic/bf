@@ -125,8 +125,8 @@ defmodule BrilliantFantasticWeb.Layouts do
       <div :if={@current_scope} class="flex-none flex items-center gap-4">
         <span class="text-sm text-base-content/60">{@current_scope.user.email}</span>
         <.link
-          id="sign-out-link"
-          href={~p"/admin/sign-out"}
+          id="logout-link"
+          href={~p"/admin/logout"}
           method="delete"
           class="btn btn-ghost btn-sm"
         >

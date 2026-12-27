@@ -13,7 +13,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLiveTest do
 
     test "renders", %{conn: conn} do
       {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
-      assert has_element?(lv, "#sign-out-link")
+      assert has_element?(lv, "#logout-link")
     end
   end
 end

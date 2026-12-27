@@ -26,16 +26,16 @@ defmodule BrilliantFantasticWeb.UserSessionControllerTest do
     end
   end
 
-  describe "DELETE /admin/sign-out" do
+  describe "DELETE /admin/logout" do
     test "signs the user out", %{conn: conn, user: user} do
-      conn = conn |> log_in_user(user) |> delete(~p"/admin/sign-out")
+      conn = conn |> log_in_user(user) |> delete(~p"/admin/logout")
 
       assert redirected_to(conn) == ~p"/"
       refute get_session(conn, :user_token)
     end
 
     test "succeeds even if the user is not signed in", %{conn: conn} do
-      conn = delete(conn, ~p"/admin/sign-out")
+      conn = delete(conn, ~p"/admin/logout")
 
       assert redirected_to(conn) == ~p"/"
       refute get_session(conn, :user_token)

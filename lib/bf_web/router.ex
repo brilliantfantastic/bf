@@ -79,7 +79,7 @@ defmodule BrilliantFantasticWeb.Router do
     end
 
     post "/login", UserSessionController, :create
-    delete "/sign-out", UserSessionController, :delete
+    delete "/logout", UserSessionController, :delete
   end
 
   scope "/admin", BrilliantFantasticWeb do
