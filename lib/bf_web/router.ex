@@ -93,8 +93,8 @@ defmodule BrilliantFantasticWeb.Router do
       live "/connections", Admin.ConnectionsLive, :index
     end
 
-    get "/connections/linkedin", LinkedInConnectionController, :new
-    get "/connections/linkedin/callback", LinkedInConnectionController, :create
+    get "/connections/linkedin", Connections.LinkedInController, :new
+    get "/connections/linkedin/callback", Connections.LinkedInController, :create
   end
 
   # Short talk URLs: /2026/exmex -> the 2026-exmex talk. This matches any

@@ -1,4 +1,4 @@
-defmodule BrilliantFantasticWeb.LinkedInConnectionController do
+defmodule BrilliantFantasticWeb.Connections.LinkedInController do
   @moduledoc """
   LinkedIn's OAuth redirect and callback, for /admin/connections. A random
   `state` kept in the session ties the callback to the sign-in that started
@@ -21,7 +21,7 @@ defmodule BrilliantFantasticWeb.LinkedInConnectionController do
       |> redirect(external: Connections.linkedin_authorize_url(redirect_uri(), state))
     else
       conn
-      |> put_flash(:error, "Set LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET first.")
+      |> put_flash(:error, "Set LinkedIn environment variables first.")
       |> redirect(to: ~p"/admin/connections")
     end
   end

@@ -4,7 +4,7 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLive do
   one's status, with Connect or Reconnect. Requires sign-in.
 
   Bluesky connects here, with the app password from config. LinkedIn
-  connects through its OAuth flow, in `LinkedInConnectionController`.
+  connects through its OAuth flow, in `BrilliantFantasticWeb.Connections.LinkedInController`.
   """
   use BrilliantFantasticWeb, :live_view
 
@@ -26,7 +26,7 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLive do
           put_flash(socket, :info, "Bluesky connected as @#{connection.account_name}.")
 
         {:error, :not_configured} ->
-          put_flash(socket, :error, "Set BLUESKY_APP_PASSWORD first.")
+          put_flash(socket, :error, "Set Bluesky environment variables first.")
 
         {:error, :unauthorized} ->
           put_flash(socket, :error, "Bluesky refused the app password.")
@@ -64,7 +64,6 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLive do
           connection={@bluesky}
           now={@now}
           configured?={@bluesky_configured?}
-          missing="BLUESKY_APP_PASSWORD"
         >
           <:account :let={connection}>@{connection.account_name}</:account>
           <:action :let={label}>
@@ -86,7 +85,6 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLive do
           connection={@linkedin}
           now={@now}
           configured?={@linkedin_configured?}
-          missing="LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET"
         >
           <:account :let={connection}>{connection.account_name}</:account>
           <:action :let={label}>
@@ -109,7 +107,6 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLive do
   attr :connection, :any, required: true
   attr :now, DateTime, required: true
   attr :configured?, :boolean, required: true
-  attr :missing, :string, required: true, doc: "the secrets to set when it isn't configured"
   slot :account, required: true
   slot :action, required: true
 
@@ -139,7 +136,7 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLive do
           <% end %>
         </p>
         <p :if={!@configured? && @reconnect?} class="text-sm text-base-content/70" data-role="setup">
-          Set {@missing} to connect.
+          Set {@name} environment variables to connect.
         </p>
         <p :if={@days && !@reconnect?} class="text-sm text-base-content/70" data-role="expiry">
           {@name} expires {expiry(@days)}.

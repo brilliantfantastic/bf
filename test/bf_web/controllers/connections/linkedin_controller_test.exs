@@ -1,4 +1,4 @@
-defmodule BrilliantFantasticWeb.LinkedInConnectionControllerTest do
+defmodule BrilliantFantasticWeb.Connections.LinkedInControllerTest do
   use BrilliantFantasticWeb.ConnCase, async: true
 
   alias BrilliantFantastic.Connections
