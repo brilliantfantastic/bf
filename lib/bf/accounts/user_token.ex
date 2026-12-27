@@ -1,7 +1,7 @@
 defmodule BrilliantFantastic.Accounts.UserToken do
   use Ecto.Schema
   import Ecto.Query
-  alias BrilliantFantastic.Accounts.{User, UserToken}
+  alias BrilliantFantastic.Accounts.User
 
   @hash_algorithm :sha256
   @rand_size 32
@@ -46,7 +46,7 @@ defmodule BrilliantFantastic.Accounts.UserToken do
     authenticated_at = authenticated_at || DateTime.utc_now(:second)
 
     {token,
-     %UserToken{
+     %__MODULE__{
        token: token,
        context: "session",
        user_id: user_id,
@@ -89,7 +89,7 @@ defmodule BrilliantFantastic.Accounts.UserToken do
     hashed_token = :crypto.hash(@hash_algorithm, token)
 
     {Base.url_encode64(token, padding: false),
-     %UserToken{
+     %__MODULE__{
        token: hashed_token,
        context: context,
        sent_to: email,
@@ -127,6 +127,6 @@ defmodule BrilliantFantastic.Accounts.UserToken do
   end
 
   defp by_token_and_context_query(token, context) do
-    UserToken |> where(token: ^token, context: ^context)
+    __MODULE__ |> where(token: ^token, context: ^context)
   end
 end
