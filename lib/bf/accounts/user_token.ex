@@ -64,10 +64,14 @@ defmodule BrilliantFantastic.Accounts.UserToken do
   """
   def verify_session_token_query(token) do
     query =
-      from token in by_token_and_context_query(token, "session"),
-        join: user in assoc(token, :user),
-        where: token.inserted_at > ago(@session_validity_in_days, "day"),
-        select: {%{user | authenticated_at: token.authenticated_at}, token.inserted_at}
+      token
+      |> by_token_and_context_query("session")
+      |> join(:inner, [token], user in assoc(token, :user))
+      |> where([token], token.inserted_at > ago(@session_validity_in_days, "day"))
+      |> select([token, user], {
+        %{user | authenticated_at: token.authenticated_at},
+        token.inserted_at
+      })
 
     {:ok, query}
   end
@@ -108,11 +112,12 @@ defmodule BrilliantFantastic.Accounts.UserToken do
         hashed_token = :crypto.hash(@hash_algorithm, decoded_token)
 
         query =
-          from token in by_token_and_context_query(hashed_token, "login"),
-            join: user in assoc(token, :user),
-            where: token.inserted_at > ago(^@magic_link_validity_in_minutes, "minute"),
-            where: token.sent_to == user.email,
-            select: {user, token}
+          hashed_token
+          |> by_token_and_context_query("login")
+          |> join(:inner, [token], user in assoc(token, :user))
+          |> where([token], token.inserted_at > ago(^@magic_link_validity_in_minutes, "minute"))
+          |> where([token, user], token.sent_to == user.email)
+          |> select([token, user], {user, token})
 
         {:ok, query}
 
@@ -122,6 +127,6 @@ defmodule BrilliantFantastic.Accounts.UserToken do
   end
 
   defp by_token_and_context_query(token, context) do
-    from UserToken, where: [token: ^token, context: ^context]
+    UserToken |> where(token: ^token, context: ^context)
   end
 end

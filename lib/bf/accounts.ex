@@ -108,7 +108,7 @@ defmodule BrilliantFantastic.Accounts do
   Deletes the signed token with the given context.
   """
   def delete_user_session_token(token) do
-    Repo.delete_all(from(UserToken, where: [token: ^token, context: "session"]))
+    UserToken |> where(token: ^token, context: "session") |> Repo.delete_all()
     :ok
   end
 end

@@ -47,18 +47,16 @@ defmodule BrilliantFantastic.AccountsFixtures do
   end
 
   def override_token_authenticated_at(token, authenticated_at) when is_binary(token) do
-    Repo.update_all(
-      from(t in UserToken, where: t.token == ^token),
-      set: [authenticated_at: authenticated_at]
-    )
+    UserToken
+    |> where(token: ^token)
+    |> Repo.update_all(set: [authenticated_at: authenticated_at])
   end
 
   def offset_user_token(token, amount_to_add, unit) do
     dt = DateTime.add(DateTime.utc_now(:second), amount_to_add, unit)
 
-    Repo.update_all(
-      from(ut in UserToken, where: ut.token == ^token),
-      set: [inserted_at: dt, authenticated_at: dt]
-    )
+    UserToken
+    |> where(token: ^token)
+    |> Repo.update_all(set: [inserted_at: dt, authenticated_at: dt])
   end
 end
