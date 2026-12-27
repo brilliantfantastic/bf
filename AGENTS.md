@@ -59,7 +59,7 @@ custom classes must fully style the input
 <!-- phoenix-gen-auth-start -->
 ## Authentication
 
-Admin sign-in was generated with `phx.gen.auth` and trimmed to magic links only. One address, `config :bf, :admin_email` in `config/config.exs`, can sign in; a request for any other address gets the same reply and sends nothing. There are no passwords, no registration and no settings pages. Sessions last about 60 days, and every sign-in remembers the device.
+Admin sign-in was generated with `phx.gen.auth` and trimmed to magic links only. Only the comma-separated addresses in `config :bf, :admin_emails` (`config/config.exs`) can sign in; a request for any other address gets the same reply and sends nothing. There are no passwords, no registration and no settings pages. Sessions last about 60 days, and every sign-in remembers the device.
 
 - `phx.gen.auth` assigns `@current_scope`, **not** `@current_user`. Use `@current_scope.user` in templates and LiveViews
 - The `:browser` pipeline runs `:fetch_current_scope_for_user`, so controllers always have `current_scope`

@@ -9,13 +9,16 @@ defmodule BrilliantFantastic.AccountsFixtures do
   alias BrilliantFantastic.Accounts.{Scope, User, UserToken}
   alias BrilliantFantastic.Repo
 
-  @doc "The admin user, the only one who can sign in."
+  @doc "The first admin address in config."
+  def admin_email, do: hd(Accounts.admin_emails())
+
+  @doc "The user for the first admin address."
   def user_fixture do
-    Repo.get_by(User, email: Accounts.admin_email()) ||
-      Repo.insert!(User.email_changeset(%User{}, %{email: Accounts.admin_email()}))
+    Repo.get_by(User, email: admin_email()) ||
+      Repo.insert!(User.email_changeset(%User{}, %{email: admin_email()}))
   end
 
-  @doc "A user whose address is not the admin address."
+  @doc "A user whose address is not an admin address."
   def other_user_fixture do
     Repo.insert!(
       User.email_changeset(%User{}, %{email: "someone#{System.unique_integer()}@example.com"})

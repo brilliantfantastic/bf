@@ -67,7 +67,7 @@ defmodule BrilliantFantasticWeb.Router do
   end
 
   # Admin. Sign-in is by magic link for the one address in
-  # `config :bf, :admin_email`. These routes sit above the short talk URLs
+  # `config :bf, :admin_emails`. These routes sit above the short talk URLs
   # because /admin/sign-in and /admin/thoughts are two-segment paths too.
   scope "/admin", BrilliantFantasticWeb do
     pipe_through :browser

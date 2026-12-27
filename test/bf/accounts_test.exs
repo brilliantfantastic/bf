@@ -9,11 +9,11 @@ defmodule BrilliantFantastic.AccountsTest do
 
   describe "deliver_sign_in_link/2" do
     test "emails a link to the admin address and creates the user the first time" do
-      refute Repo.get_by(User, email: Accounts.admin_email())
+      refute Repo.get_by(User, email: admin_email())
 
-      token = extract_user_token(&Accounts.deliver_sign_in_link(Accounts.admin_email(), &1))
+      token = extract_user_token(&Accounts.deliver_sign_in_link(admin_email(), &1))
 
-      user = Repo.get_by!(User, email: Accounts.admin_email())
+      user = Repo.get_by!(User, email: admin_email())
       {:ok, decoded} = Base.url_decode64(token, padding: false)
       user_token = Repo.get_by!(UserToken, token: :crypto.hash(:sha256, decoded))
       assert user_token.user_id == user.id
@@ -21,14 +21,14 @@ defmodule BrilliantFantastic.AccountsTest do
     end
 
     test "matches the admin address regardless of case and spaces" do
-      email = "  " <> String.upcase(Accounts.admin_email()) <> " "
+      email = "  " <> String.upcase(admin_email()) <> " "
       assert :ok = Accounts.deliver_sign_in_link(email, &"/#{&1}")
-      assert_email_sent(to: Accounts.admin_email())
+      assert_email_sent(to: admin_email())
     end
 
     test "reuses the existing admin user" do
       user = user_fixture()
-      :ok = Accounts.deliver_sign_in_link(Accounts.admin_email(), &"/#{&1}")
+      :ok = Accounts.deliver_sign_in_link(admin_email(), &"/#{&1}")
       assert Repo.aggregate(User, :count) == 1
       assert Repo.get_by!(UserToken, context: "login").user_id == user.id
     end

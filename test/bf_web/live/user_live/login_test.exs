@@ -5,8 +5,6 @@ defmodule BrilliantFantasticWeb.UserLive.LoginTest do
   import Swoosh.TestAssertions
   import BrilliantFantastic.AccountsFixtures
 
-  alias BrilliantFantastic.Accounts
-
   test "renders the sign-in form", %{conn: conn} do
     {:ok, lv, _html} = live(conn, ~p"/admin/sign-in")
     assert has_element?(lv, "#sign-in-form")
@@ -17,12 +15,12 @@ defmodule BrilliantFantasticWeb.UserLive.LoginTest do
 
     {:ok, _lv, html} =
       lv
-      |> form("#sign-in-form", user: %{email: Accounts.admin_email()})
+      |> form("#sign-in-form", user: %{email: admin_email()})
       |> render_submit()
       |> follow_redirect(conn, ~p"/admin/sign-in")
 
     assert html =~ "Check your email"
-    assert_email_sent(to: Accounts.admin_email())
+    assert_email_sent(to: admin_email())
   end
 
   test "gives the same reply and sends nothing for any other address", %{conn: conn} do
