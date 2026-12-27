@@ -40,10 +40,10 @@ jobs:
           gigalixir git:remote "$GIGALIXIR_APP_NAME"
           git push -f gigalixir HEAD:refs/heads/master
 
-      # ps:migrate runs on whichever pod answers, and the old pod keeps serving
-      # until the new one is healthy. Migrating mid-rollout would run the old
-      # release's migrations and leave the new ones pending, so wait until
-      # every pod runs this commit.
+      # The new release runs its migrations as it starts, before it listens
+      # (see BrilliantFantastic.Application), and the old pod keeps serving
+      # until then. Waiting for every pod to run this commit makes a stuck
+      # deploy, such as a failed migration, fail this job.
       - name: Wait for the rollout
         run: |
           deployed=$(git rev-parse HEAD)
@@ -60,17 +60,3 @@ jobs:
           echo "Pods never all ran $deployed"
           echo "$pods"
           exit 1
-
-      # ps:migrate SSHes into the running pod, so it needs a key registered on
-      # the Gigalixir account. accept-new because a fresh runner has no
-      # known_hosts entry, while a changed host key should still fail.
-      - name: Run pending migrations
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$GIGALIXIR_SSH_PRIVATE_KEY" > ~/.ssh/gigalixir
-          chmod 600 ~/.ssh/gigalixir
-          export GIGALIXIR_IDENTITY_FILE=~/.ssh/gigalixir
-          gigalixir ps:migrate -a "$GIGALIXIR_APP_NAME" \
-            --ssh_opts "-o StrictHostKeyChecking=accept-new"
-        env:
-          GIGALIXIR_SSH_PRIVATE_KEY: ${{ secrets.GIGALIXIR_SSH_PRIVATE_KEY }}
