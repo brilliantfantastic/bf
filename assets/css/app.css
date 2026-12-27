@@ -1040,19 +1040,45 @@ html {
 }
 
 /* ── Toast: Theme-Aware ── */
-[data-theme="brilliant"] .alert-info {
-  background: oklch(22% 0.01 250);
-  color: oklch(93% 0.01 80);
-  border: 2px solid oklch(55% 0.22 25);
+/* A light card on the cool-white page, with a hairline border and a rule
+   down the left: charcoal for info, the brutalist red for errors. */
+[data-theme="brilliant"] .alert-info,
+[data-theme="brilliant"] .alert-error {
+  background: oklch(99.5% 0.001 250);
+  color: oklch(22% 0.01 250);
+  border: 1px solid oklch(20% 0.01 250 / 0.12);
+  border-left: 3px solid oklch(22% 0.01 250);
+  border-radius: 0.25rem;
+  box-shadow: 0 10px 30px -14px oklch(20% 0.01 250 / 0.35);
+}
+
+[data-theme="brilliant"] .alert-error {
+  border-left-color: oklch(55% 0.22 25);
+}
+
+[data-theme="brilliant"] .alert-error .hero-exclamation-circle {
+  color: oklch(55% 0.22 25);
+}
+
+/* Rounded, with a hard offset shadow. The colours come from the theme
+   variables, so the toast follows whichever palette the visit picked:
+   primary for info, error (scarlet; palettes don't change it) for errors. */
+[data-theme="fantastic"] .alert-info,
+[data-theme="fantastic"] .alert-error {
+  border-radius: 1.5rem;
+  border: none;
+  box-shadow: 4px 4px 0 var(--color-neutral);
+  font-family: "Okkult", fantasy;
 }
 
 [data-theme="fantastic"] .alert-info {
-  background: oklch(58% 0.233 277.117);
-  color: oklch(96% 0.018 272.314);
-  border-radius: 1.5rem;
-  border: none;
-  box-shadow: 4px 4px 0 oklch(37% 0.044 257.287);
-  font-family: "Okkult", fantasy;
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+}
+
+[data-theme="fantastic"] .alert-error {
+  background: var(--color-error);
+  color: var(--color-error-content);
 }
 
 /* ── Inner Pages: Brilliant Brutalist ── */

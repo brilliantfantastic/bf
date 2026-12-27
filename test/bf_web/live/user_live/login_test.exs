@@ -1,0 +1,43 @@
+defmodule BrilliantFantasticWeb.UserLive.LoginTest do
+  use BrilliantFantasticWeb.ConnCase, async: true
+
+  import Phoenix.LiveViewTest
+  import Swoosh.TestAssertions
+  import BrilliantFantastic.AccountsFixtures
+
+  test "renders the sign-in form", %{conn: conn} do
+    {:ok, lv, _html} = live(conn, ~p"/admin/login")
+    assert has_element?(lv, "#sign-in-form")
+  end
+
+  test "emails a link to the admin address", %{conn: conn} do
+    {:ok, lv, _html} = live(conn, ~p"/admin/login")
+
+    {:ok, _lv, html} =
+      lv
+      |> form("#sign-in-form", user: %{email: admin_email()})
+      |> render_submit()
+      |> follow_redirect(conn, ~p"/admin/login")
+
+    assert html =~ "Check your email"
+    assert_email_sent(to: admin_email())
+  end
+
+  test "gives the same reply and sends nothing for any other address", %{conn: conn} do
+    {:ok, lv, _html} = live(conn, ~p"/admin/login")
+
+    {:ok, _lv, html} =
+      lv
+      |> form("#sign-in-form", user: %{email: "someone@example.com"})
+      |> render_submit()
+      |> follow_redirect(conn, ~p"/admin/login")
+
+    assert html =~ "Check your email"
+    assert_no_email_sent()
+  end
+
+  test "sends a signed-in user on to the admin", %{conn: conn} do
+    conn = log_in_user(conn, user_fixture())
+    assert {:error, {:live_redirect, %{to: "/admin/thoughts"}}} = live(conn, ~p"/admin/login")
+  end
+end
