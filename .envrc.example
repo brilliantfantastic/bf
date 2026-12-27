@@ -13,3 +13,13 @@
 # with Editor access. Only needed on machines that upload media.
 export TIGRIS_ACCESS_KEY_ID=
 export TIGRIS_SECRET_ACCESS_KEY=
+
+# Bluesky app password for the bf.lol account, for /admin/connections.
+# Create one in Bluesky under Settings > Privacy and security > App passwords.
+export BLUESKY_APP_PASSWORD=
+
+# LinkedIn app for /admin/connections, from the LinkedIn developer portal
+# (Auth tab). Register http://localhost:4000/admin/connections/linkedin/callback
+# as a redirect URL there (match your PORT).
+export LINKEDIN_CLIENT_ID=
+export LINKEDIN_CLIENT_SECRET=
