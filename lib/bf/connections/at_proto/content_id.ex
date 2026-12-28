@@ -22,7 +22,11 @@ defmodule BrilliantFantastic.Connections.AtProto.ContentId do
     "b" <> Base.encode32(@prefix <> digest, case: :lower, padding: false)
   end
 
-  @doc "A record's DAG-CBOR encoding."
+  @doc """
+  A record's DAG-CBOR encoding: the bytes its content ID is a hash of.
+  The same contents always encode to the same bytes, whatever order their
+  keys came in, so the hash works as a key for the content itself.
+  """
   @spec encode(term()) :: binary()
   def encode(%{"$link" => cid} = map) when map_size(map) == 1 do
     "b" <> base32 = cid
