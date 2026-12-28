@@ -8,7 +8,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLiveTest do
 
   alias BrilliantFantastic.Media.Tigris
   alias BrilliantFantastic.Thoughts
-  alias BrilliantFantastic.Thoughts.{LinkPreview, PublishEcho}
+  alias BrilliantFantastic.Thoughts.{LinkPreview, Workers}
 
   test "requires sign-in", %{conn: conn} do
     conn = get(conn, ~p"/admin/thoughts/new")
@@ -126,7 +126,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLiveTest do
       assert thought.body == "Worth a read. https://example.com/post"
       assert thought.link_card.title == "Example post"
       assert String.starts_with?(thought.link_card.image_key, "thoughts/cards/")
-      assert length(all_enqueued(worker: PublishEcho)) == 2
+      assert length(all_enqueued(worker: Workers.Echo)) == 2
     end
   end
 

@@ -6,7 +6,7 @@ defmodule BrilliantFantastic.Thoughts.PublishTest do
 
   alias BrilliantFantastic.Repo
   alias BrilliantFantastic.Thoughts
-  alias BrilliantFantastic.Thoughts.{Echo, PublishEcho}
+  alias BrilliantFantastic.Thoughts.{Echo, Workers}
 
   test "publish/2 saves the Thought with the next number, and a pending Echo and job per platform" do
     thought_fixture(%{number: 41})
@@ -38,13 +38,13 @@ defmodule BrilliantFantastic.Thoughts.PublishTest do
              echoes
 
     for echo <- echoes,
-        do: assert_enqueued(worker: PublishEcho, args: %{echo_id: echo.id}, queue: :echoes)
+        do: assert_enqueued(worker: Workers.Echo, args: %{echo_id: echo.id}, queue: :echoes)
   end
 
   test "publish/2 with no platforms is on the site alone" do
     assert {:ok, thought} = Thoughts.publish(%{body: "Just here"}, [])
     assert thought.echoes == []
-    refute_enqueued(worker: PublishEcho)
+    refute_enqueued(worker: Workers.Echo)
   end
 
   test "publish/2 ignores platforms it doesn't know" do
@@ -56,7 +56,7 @@ defmodule BrilliantFantastic.Thoughts.PublishTest do
     assert {:error, changeset} = Thoughts.publish(%{body: "   "}, ["bluesky"])
     assert %{body: [_]} = errors_on(changeset)
     assert Repo.aggregate(Echo, :count) == 0
-    refute_enqueued(worker: PublishEcho)
+    refute_enqueued(worker: Workers.Echo)
   end
 
   test "last_platforms/0 is the newest Thought's platforms, or nil before the first" do
@@ -70,7 +70,7 @@ defmodule BrilliantFantastic.Thoughts.PublishTest do
     assert Thoughts.last_platforms() == []
   end
 
-  test "the PublishEcho job waits for the code that sends it" do
-    assert {:snooze, _seconds} = perform_job(PublishEcho, %{echo_id: 1})
+  test "the Echo job waits for the code that sends it" do
+    assert {:snooze, _seconds} = perform_job(Workers.Echo, %{echo_id: 1})
   end
 end
