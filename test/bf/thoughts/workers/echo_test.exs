@@ -5,7 +5,7 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
   import BrilliantFantastic.ConnectionsFixtures
   import BrilliantFantastic.ThoughtsFixtures
 
-  alias BrilliantFantastic.Connections.AtProto
+  alias BrilliantFantastic.Connections.{AtProto, LinkedIn}
   alias BrilliantFantastic.Connections.AtProto.ContentId
   alias BrilliantFantastic.Media
   alias BrilliantFantastic.Repo
@@ -273,6 +273,252 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
     end
   end
 
+  describe "a LinkedIn Echo" do
+    setup do
+      linkedin_connection_fixture()
+      :ok
+    end
+
+    @urn "urn:li:share:7000000000000000001"
+
+    # Stubs LinkedIn: every post is sent to the test as {:post, body} and
+    # answered by `answer`: :ok, a status, or a function of the conn.
+    defp stub_linkedin(answer, routes \\ %{}) do
+      test = self()
+
+      Req.Test.stub(LinkedIn, fn conn ->
+        case {conn.method, conn.request_path, routes[conn.request_path]} do
+          {_method, _path, route} when is_function(route) ->
+            route.(conn)
+
+          {"POST", "/rest/posts", nil} ->
+            {:ok, body, conn} = Plug.Conn.read_body(conn)
+            send(test, {:post, Jason.decode!(body), conn.req_headers})
+            answer_post(conn, answer)
+        end
+      end)
+    end
+
+    defp answer_post(conn, :ok) do
+      conn |> Plug.Conn.put_resp_header("x-restli-id", @urn) |> Plug.Conn.send_resp(201, "")
+    end
+
+    defp answer_post(conn, status) when is_integer(status) do
+      conn
+      |> Plug.Conn.put_status(status)
+      |> Req.Test.json(%{"message" => "Nope", "status" => status})
+    end
+
+    defp answer_post(conn, fun) when is_function(fun), do: fun.(conn)
+
+    test "goes out as one post, escaped for LinkedIn, with its hashtags linked" do
+      stub_linkedin(:ok)
+      echo = echo_fixture(%{body: "Hello (world) #elixir\n---\nMore."}, "linkedin")
+
+      assert run(echo) == :ok
+
+      assert_received {:post, post, headers}
+      assert {"linkedin-version", "202611"} in headers
+      assert {"x-restli-protocol-version", "2.0.0"} in headers
+      assert {"authorization", "Bearer linkedin-token"} in headers
+
+      assert post == %{
+               "author" => "urn:li:person:abc123",
+               "commentary" => "Hello \\(world\\) {hashtag|\\#|elixir}\n\nMore.",
+               "visibility" => "PUBLIC",
+               "distribution" => %{
+                 "feedDistribution" => "MAIN_FEED",
+                 "targetEntities" => [],
+                 "thirdPartyDistributionChannels" => []
+               },
+               "lifecycleState" => "PUBLISHED",
+               "isReshareDisabledByAuthor" => false
+             }
+
+      echo = Repo.get!(Echo, echo.id)
+      assert echo.state == :published
+      assert echo.platform_id == @urn
+      assert echo.url == "https://www.linkedin.com/feed/update/#{@urn}/"
+      assert echo.response == %{"status" => 201, "x-restli-id" => @urn}
+      assert [%{record: %{"commentary" => _}}] = echo.parts
+    end
+
+    test "turns a link card into an article, with its image uploaded as a JPEG" do
+      webp = Image.new!(4, 4, color: :white) |> Image.write!(:memory, suffix: ".webp")
+      Req.Test.stub(Media, fn conn -> Plug.Conn.send_resp(conn, 200, webp) end)
+      test = self()
+
+      stub_linkedin(:ok, %{
+        "/rest/images" => fn conn ->
+          assert conn.query_params == %{"action" => "initializeUpload"}
+          {:ok, body, conn} = Plug.Conn.read_body(conn)
+
+          assert Jason.decode!(body) == %{
+                   "initializeUploadRequest" => %{"owner" => "urn:li:person:abc123"}
+                 }
+
+          Req.Test.json(conn, %{
+            "value" => %{
+              "uploadUrl" => "https://www.linkedin.com/dms-uploads/upload-here",
+              "image" => "urn:li:image:card"
+            }
+          })
+        end,
+        "/dms-uploads/upload-here" => fn conn ->
+          assert conn.method == "PUT"
+          {:ok, bytes, conn} = Plug.Conn.read_body(conn)
+          send(test, {:uploaded, bytes})
+          Plug.Conn.send_resp(conn, 201, "")
+        end,
+        "/rest/images/urn%3Ali%3Aimage%3Acard" => fn conn ->
+          Req.Test.json(conn, %{"status" => "AVAILABLE"})
+        end
+      })
+
+      echo =
+        echo_fixture(
+          %{
+            body: "Worth a read.\n\nhttps://example.com/post",
+            link_card: %{
+              url: "https://example.com/post",
+              title: "A post",
+              description: "About things",
+              image_key: "thoughts/cards/card.webp"
+            }
+          },
+          "linkedin"
+        )
+
+      assert run(echo) == :ok
+
+      assert_received {:uploaded, <<0xFF, 0xD8, _rest::binary>>}
+      assert_received {:post, post, _headers}
+      assert post["commentary"] == "Worth a read."
+
+      assert post["content"] == %{
+               "article" => %{
+                 "source" => "https://example.com/post",
+                 "title" => "A post",
+                 "description" => "About things",
+                 "thumbnail" => "urn:li:image:card"
+               }
+             }
+    end
+
+    test "sends an article without a thumbnail when LinkedIn can't process the image" do
+      webp = Image.new!(4, 4, color: :white) |> Image.write!(:memory, suffix: ".webp")
+      Req.Test.stub(Media, fn conn -> Plug.Conn.send_resp(conn, 200, webp) end)
+
+      stub_linkedin(:ok, %{
+        "/rest/images" => fn conn ->
+          Req.Test.json(conn, %{
+            "value" => %{
+              "uploadUrl" => "https://www.linkedin.com/up",
+              "image" => "urn:li:image:x"
+            }
+          })
+        end,
+        "/up" => fn conn -> Plug.Conn.send_resp(conn, 201, "") end,
+        "/rest/images/urn%3Ali%3Aimage%3Ax" => fn conn ->
+          Req.Test.json(conn, %{"status" => "PROCESSING_FAILED"})
+        end
+      })
+
+      echo =
+        echo_fixture(
+          %{
+            body: "https://example.com/post",
+            link_card: %{url: "https://example.com/post", image_key: "thoughts/cards/c.webp"}
+          },
+          "linkedin"
+        )
+
+      ExUnit.CaptureLog.capture_log(fn -> assert run(echo) == :ok end)
+
+      assert_received {:post, %{"content" => %{"article" => article}}, _headers}
+      assert article == %{"source" => "https://example.com/post", "title" => "example.com"}
+    end
+
+    test "tries again when LinkedIn answers that it couldn't post now" do
+      stub_linkedin(429)
+      echo = echo_fixture(%{body: "Hello."}, "linkedin")
+
+      assert {:error, message} = run(echo)
+      assert message =~ "429"
+      assert %{state: :pending, parts: []} = Repo.get!(Echo, echo.id)
+
+      stub_linkedin(:ok)
+      assert run(echo, attempt: 2) == :ok
+      assert %{state: :published, attempts: 2} = Repo.get!(Echo, echo.id)
+    end
+
+    test "fails after the last attempt" do
+      stub_linkedin(503)
+      echo = echo_fixture(%{body: "Hello."}, "linkedin")
+
+      assert {:error, _message} = run(echo, attempt: 5, max_attempts: 5)
+
+      assert %{state: :failed, last_error: "LinkedIn answered 503: Nope"} =
+               Repo.get!(Echo, echo.id)
+    end
+
+    test "is uncertain when LinkedIn doesn't answer" do
+      stub_linkedin(fn conn -> Req.Test.transport_error(conn, :timeout) end)
+      echo = echo_fixture(%{body: "Hello."}, "linkedin")
+
+      assert {:cancel, message} = run(echo)
+      assert message =~ "may have posted"
+
+      echo = Repo.get!(Echo, echo.id)
+      assert echo.state == :uncertain
+      assert echo.last_error == message
+      assert [%{record: %{"commentary" => "Hello."}}] = echo.parts
+    end
+
+    test "is uncertain, without sending, when an earlier attempt stopped mid-send" do
+      stub_linkedin(fn _conn -> flunk("sent again") end)
+      echo = echo_fixture(%{body: "Hello."}, "linkedin")
+
+      echo
+      |> Echo.changeset(%{
+        state: :sending,
+        attempts: 1,
+        parts: [%{record: %{"commentary" => "Hello."}}]
+      })
+      |> Repo.update!()
+
+      assert {:cancel, _message} = run(echo, attempt: 2)
+      assert %{state: :uncertain} = Repo.get!(Echo, echo.id)
+    end
+
+    test "fails at once when LinkedIn refuses the post" do
+      stub_linkedin(422)
+      echo = echo_fixture(%{body: "Hello."}, "linkedin")
+
+      assert {:cancel, _message} = run(echo)
+
+      assert %{state: :failed, last_error: "LinkedIn refused it (422): Nope", parts: []} =
+               Repo.get!(Echo, echo.id)
+    end
+
+    test "fails at once as \"reconnect needed\" when the token no longer works" do
+      stub_linkedin(401)
+      echo = echo_fixture(%{body: "Hello."}, "linkedin")
+
+      assert run(echo) == {:cancel, :reconnect_needed}
+      assert %{state: :failed, last_error: "reconnect needed"} = Repo.get!(Echo, echo.id)
+    end
+
+    test "fails as \"reconnect needed\", without sending, when the token has expired" do
+      Repo.delete_all(BrilliantFantastic.Connections.Connection)
+      linkedin_connection_fixture(DateTime.add(DateTime.utc_now(), -1, :day))
+      stub_linkedin(fn _conn -> flunk("no request expected") end)
+      echo = echo_fixture(%{body: "Hello."}, "linkedin")
+
+      assert run(echo) == {:cancel, :reconnect_needed}
+    end
+  end
+
   test "leaves an Echo that's already published alone" do
     Req.Test.stub(AtProto, fn _conn -> flunk("no request expected") end)
 
@@ -286,8 +532,8 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
     assert Repo.get!(Echo, echo.id).state == :published
   end
 
-  test "snoozes an Echo for a platform that can't be sent to yet" do
-    echo = echo_fixture(%{body: "Hello."}, "linkedin")
+  test "snoozes an Echo for a platform with no publisher" do
+    echo = echo_fixture(%{body: "Hello."}, "instagram")
 
     assert run(echo) == {:snooze, 3600}
     assert %{state: :pending, attempts: 0} = Repo.get!(Echo, echo.id)

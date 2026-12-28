@@ -8,10 +8,11 @@ defmodule BrilliantFantastic.Thoughts.Workers.Echo do
   runs, back to `pending` with its `last_error` while it waits to be tried
   again, `published` once it's out, and `failed` after the last of 5
   attempts. Expired credentials ("reconnect needed") and a refusal fail it
-  at once, since trying again won't help.
+  at once, since trying again won't help. An Echo that may or may not have
+  posted, with no way to check, is `uncertain` and waits for an admin.
 
-  A platform with no publisher yet (LinkedIn, until BF-212) snoozes, so
-  its Echoes wait for the code that sends them instead of failing.
+  A platform with no publisher configured snoozes, so its Echoes wait for
+  one instead of failing.
   """
   use Oban.Worker,
     queue: :echoes,
@@ -61,6 +62,10 @@ defmodule BrilliantFantastic.Thoughts.Workers.Echo do
 
       {:error, {:refused, message}} ->
         update!(echo, %{state: :failed, last_error: message})
+        {:cancel, message}
+
+      {:error, {:uncertain, message}} ->
+        update!(echo, %{state: :uncertain, last_error: message})
         {:cancel, message}
 
       {:error, message} ->

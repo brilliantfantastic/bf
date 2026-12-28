@@ -42,12 +42,14 @@ config :bf,
 
 # Background jobs. The PG notifier talks over Erlang distribution instead of
 # Postgres LISTEN/NOTIFY, so it doesn't hold one of the database's few
-# connections. One `echoes` queue sends one Echo at a time.
+# connections. One `echoes` queue sends one Echo at a time. Lifeline runs
+# again a job the site stopped in the middle of (a restart, say), so its
+# Echo is checked instead of staying `sending`.
 config :bf, Oban,
   repo: BrilliantFantastic.Repo,
   notifier: Oban.Notifiers.PG,
   queues: [echoes: 1],
-  plugins: [Oban.Plugins.Pruner]
+  plugins: [Oban.Plugins.Pruner, {Oban.Plugins.Lifeline, rescue_after: :timer.minutes(10)}]
 
 # The Bluesky account Echoes go to. The app password, and the LinkedIn
 # client ID and secret, are secrets: see config/runtime.exs.
@@ -56,8 +58,11 @@ config :bf, :bluesky,
   service: "https://bsky.social"
 
 # What sends each platform's Echoes (see BrilliantFantastic.Thoughts.Publisher).
-# LinkedIn has none until BF-212, so its Echoes wait. Dev only logs them.
-config :bf, :publishers, %{"bluesky" => BrilliantFantastic.Thoughts.Publishers.Bluesky}
+# Dev only logs them.
+config :bf, :publishers, %{
+  "bluesky" => BrilliantFantastic.Thoughts.Publishers.Bluesky,
+  "linkedin" => BrilliantFantastic.Thoughts.Publishers.LinkedIn
+}
 
 # Configure the endpoint
 config :bf, BrilliantFantasticWeb.Endpoint,

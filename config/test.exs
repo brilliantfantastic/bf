@@ -72,6 +72,9 @@ config :bf, :media_req_options,
   plug: {Req.Test, BrilliantFantastic.Media},
   retry: false
 
+# Don't wait between checks on a LinkedIn image's processing.
+config :bf, :linkedin_image_check_interval, 0
+
 config :bf, :linkedin_req_options,
   plug: {Req.Test, BrilliantFantastic.Connections.LinkedIn},
   retry: false
