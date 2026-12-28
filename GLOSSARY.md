@@ -1,11 +1,11 @@
 # Brilliant Fantastic
 
-The Brilliant Fantastic website, where Jamie publishes writing, talks and projects.
+The Brilliant Fantastic website, where an admin publishes writing, talks and projects.
 
 ## Language
 
 **Thought**:
-A short message by Jamie whose copy of record lives on the website.
+A short message by an admin whose copy of record lives on the website.
 _Avoid_: Update, short message, status, post (a post is a blog post)
 
 **Echo**:

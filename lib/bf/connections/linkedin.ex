@@ -3,7 +3,7 @@ defmodule BrilliantFantastic.Connections.LinkedIn do
   LinkedIn's 3-legged OAuth flow and `/userinfo`, over Req.
 
   Self-serve apps get no refresh token: an access token lasts 60 days, then
-  Jamie signs in again.
+  an admin signs in again.
   """
 
   @authorize_url "https://www.linkedin.com/oauth/v2/authorization"
@@ -11,7 +11,7 @@ defmodule BrilliantFantastic.Connections.LinkedIn do
   @userinfo_url "https://api.linkedin.com/v2/userinfo"
   @scope "openid profile w_member_social"
 
-  @doc "The LinkedIn page that asks Jamie to allow the app."
+  @doc "The LinkedIn page that asks an admin to allow the app."
   @spec authorize_url(String.t(), String.t(), String.t()) :: String.t()
   def authorize_url(client_id, redirect_uri, state) do
     query =

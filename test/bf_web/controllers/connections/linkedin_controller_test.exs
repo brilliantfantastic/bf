@@ -12,7 +12,7 @@ defmodule BrilliantFantasticWeb.Connections.LinkedInControllerTest do
   describe "signed in" do
     setup :register_and_log_in_user
 
-    test "sends Jamie to LinkedIn with a state kept in the session", %{conn: conn} do
+    test "sends the admin to LinkedIn with a state kept in the session", %{conn: conn} do
       conn = get(conn, ~p"/admin/connections/linkedin")
 
       %URI{host: "www.linkedin.com", query: query} = URI.parse(redirected_to(conn))
@@ -55,7 +55,7 @@ defmodule BrilliantFantasticWeb.Connections.LinkedInControllerTest do
       assert Connections.get_connection(:linkedin) == nil
     end
 
-    test "passes on LinkedIn's reason when Jamie cancels", %{conn: conn} do
+    test "passes on LinkedIn's reason when the admin cancels", %{conn: conn} do
       conn =
         get(
           conn,

@@ -4022,6 +4022,12 @@ div:hover > .nav-available-sign {
   .logbook-home li { grid-template-columns: 9rem 1fr; }
 }
 
+/* The site page as the composer's review step previews it: without the
+   page's padding or its back link. */
+.composer-site-preview .logbook { padding: 1.5rem; }
+.composer-site-preview .logbook-show > .thought-more { display: none; }
+.composer-site-preview .logbook-show > div { margin-top: 0; }
+
 /* ── B: Billboard ── */
 .billboard-tone-0 { background: var(--t0-bg); color: var(--t0-fg); }
 .billboard-tone-1 { background: var(--t1-bg); color: var(--t1-fg); }

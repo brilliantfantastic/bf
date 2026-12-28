@@ -1,15 +1,19 @@
 defmodule BrilliantFantastic.Thoughts do
   @moduledoc """
-  Thoughts: short messages by Jamie whose copy of record lives on the site.
+  Thoughts: short messages by an admin whose copy of record lives on the site.
 
   They're stored in Postgres. The pages are only routed where
-  `config :bf, :thoughts_enabled` is true. Everything here is for the public
-  pages, so it leaves out deleted Thoughts and Echoes that aren't published.
+  `config :bf, :thoughts_enabled` is true. The reading functions are for
+  the public pages, so they leave out deleted Thoughts and Echoes that
+  aren't published. `publish/2` is how the composer saves a new one.
   """
   import Ecto.Query
 
   alias BrilliantFantastic.Repo
   alias BrilliantFantastic.Thoughts.{Echo, Thought}
+  alias BrilliantFantastic.Thoughts.Workers
+
+  @platforms ~w(bluesky linkedin)
 
   @doc "Whether the Thoughts pages are on."
   @spec enabled?() :: boolean()
@@ -88,6 +92,90 @@ defmodule BrilliantFantastic.Thoughts do
     |> order_by(desc: :number)
     |> limit(1)
     |> Repo.one()
+  end
+
+  ## Publishing
+
+  @doc "The platforms a Thought can be echoed to."
+  @spec platforms() :: [String.t()]
+  def platforms, do: @platforms
+
+  @doc """
+  The number the next Thought gets. Deleted Thoughts keep their numbers,
+  because their addresses answer 410.
+  """
+  @spec next_number() :: pos_integer()
+  def next_number do
+    Repo.one(from t in Thought, select: coalesce(max(t.number), 0)) + 1
+  end
+
+  @doc """
+  The platforms the newest Thought was echoed to, whatever became of its
+  Echoes, or `nil` when there's no Thought yet.
+  """
+  @spec last_platforms() :: [String.t()] | nil
+  def last_platforms do
+    query =
+      from t in not_deleted(),
+        order_by: [desc: t.number],
+        limit: 1,
+        preload: [echoes: ^from(e in Echo, select: [:id, :thought_id, :platform])]
+
+    case Repo.one(query) do
+      nil -> nil
+      thought -> Enum.map(thought.echoes, & &1.platform)
+    end
+  end
+
+  @doc """
+  Publishes a Thought: saves it with the next number, live on the site at
+  once, and creates a `pending` Echo and its `Workers.Echo` job for each
+  platform, all in one transaction.
+
+  `attrs` are the Thought's `:body` (required) and `:link_card`, if any.
+  """
+  @spec publish(map(), [String.t()]) :: {:ok, Thought.t()} | {:error, Ecto.Changeset.t()}
+  def publish(attrs, platforms) do
+    attrs =
+      attrs
+      |> Map.take([:body, :link_card])
+      |> Map.merge(%{
+        number: next_number(),
+        published_at: DateTime.utc_now(:second)
+      })
+
+    Repo.transact(fn ->
+      with {:ok, thought} <-
+             %Thought{}
+             |> Thought.changeset(attrs)
+             |> validate_something_to_say()
+             |> Repo.insert(),
+           {:ok, echoes} <- create_echoes(thought, Enum.filter(@platforms, &(&1 in platforms))) do
+        {:ok, %{thought | echoes: echoes}}
+      end
+    end)
+  end
+
+  defp validate_something_to_say(changeset) do
+    body = Ecto.Changeset.get_field(changeset, :body) || ""
+
+    if String.trim(body) == "",
+      do: Ecto.Changeset.add_error(changeset, :body, "can't be blank"),
+      else: changeset
+  end
+
+  defp create_echoes(thought, platforms) do
+    Enum.reduce_while(platforms, {:ok, []}, fn platform, {:ok, echoes} ->
+      with {:ok, echo} <-
+             %Echo{thought_id: thought.id}
+             |> Echo.changeset(%{platform: platform, state: :pending})
+             |> Repo.insert(),
+           {:ok, _job} <- Oban.insert(Workers.Echo.new_for(echo.id)) do
+        {:cont, {:ok, echoes ++ [echo]}}
+      else
+        error -> {:halt, error}
+      end
+    end)
   end
 
   defp not_deleted, do: where(Thought, [t], is_nil(t.deleted_at))

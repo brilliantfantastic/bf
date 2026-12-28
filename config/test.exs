@@ -51,6 +51,14 @@ config :bf, :photos_manifest, Path.expand("../test/fixtures/photos.manifest", __
 # Stub Tigris's HTTP calls (see BrilliantFantastic.Media.Tigris)
 config :bf, :tigris_req_options, plug: {Req.Test, BrilliantFantastic.Media.Tigris}, retry: false
 
+config :bf, :media_credentials, access_key_id: "test-key", secret_access_key: "test-secret"
+
+# Stub the pages and images link cards are made from
+# (see BrilliantFantastic.Thoughts.LinkPreview)
+config :bf, :link_preview_req_options,
+  plug: {Req.Test, BrilliantFantastic.Thoughts.LinkPreview},
+  retry: false
+
 # Stub the Bluesky and LinkedIn calls (see BrilliantFantastic.Connections)
 config :bf, :bluesky, app_password: "test-app-password"
 config :bf, :linkedin, client_id: "test-client-id", client_secret: "test-client-secret"
