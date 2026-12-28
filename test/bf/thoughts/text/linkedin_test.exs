@@ -19,6 +19,22 @@ defmodule BrilliantFantastic.Thoughts.Text.LinkedInTest do
                ~S"{hashtag|\#|elixir} and {hashtag|\#|phoenix\_lv}, not a\#tag or \#2026."
     end
 
+    test "percent-encodes brackets in links, since LinkedIn ends a link at an escaped one" do
+      assert LinkedIn.commentary(
+               "Reading https://en.wikipedia.org/wiki/Elixir_(lang) today.",
+               nil
+             ) ==
+               ~S"Reading https://en.wikipedia.org/wiki/Elixir\_%28lang%29 today."
+    end
+
+    test "leaves the punctuation that ends a sentence out of a link" do
+      assert LinkedIn.commentary(
+               "(See https://example.com/a_b.) Or https://example.com/(x)).",
+               nil
+             ) ==
+               ~S"\(See https://example.com/a\_b.\) Or https://example.com/%28x%29\)."
+    end
+
     test "starts from the post, without the card's link" do
       assert LinkedIn.commentary(
                "Read #this\n---\nhttps://example.com/x",
