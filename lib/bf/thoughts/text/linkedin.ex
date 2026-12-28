@@ -22,7 +22,6 @@ defmodule BrilliantFantastic.Thoughts.Text.LinkedIn do
   # A hashtag starts a word and holds letters, digits and underscores,
   # with at least one letter.
   @hashtag ~r/(?<=^|\s)[#＃]([\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*)/u
-  @closing %{")" => "(", "]" => "[", "}" => "{"}
 
   @doc "The most characters a post holds."
   @spec limit() :: pos_integer()
@@ -49,9 +48,8 @@ defmodule BrilliantFantastic.Thoughts.Text.LinkedIn do
     |> post(card_url)
     |> Text.linkify()
     |> Enum.map_join(fn
-      {:link, link} ->
-        {url, trailing} = split_trailing(link)
-        link(url) <> escape_text(trailing)
+      {:link, url} ->
+        link(url)
 
       text ->
         escape_text(text)
@@ -76,31 +74,6 @@ defmodule BrilliantFantastic.Thoughts.Text.LinkedIn do
     |> Regex.replace(url, fn char -> "%" <> Base.encode16(char) end)
     |> escape()
   end
-
-  # Splits off the punctuation that ends the sentence around a link. A
-  # closing bracket stays when it closes one opened in the link, as in
-  # https://en.wikipedia.org/wiki/Elixir_(programming_language).
-  defp split_trailing(link, trailing \\ "") do
-    {rest, last} = String.split_at(link, -1)
-
-    cond do
-      last in ~w(. , ; : ! ? " ' ” ’) ->
-        split_trailing(rest, last <> trailing)
-
-      Map.has_key?(@closing, last) and not closes_one?(rest, last) ->
-        split_trailing(rest, last <> trailing)
-
-      true ->
-        {link, trailing}
-    end
-  end
-
-  defp closes_one?(rest, closing) do
-    opening = @closing[closing]
-    count(rest, opening) > count(rest, closing)
-  end
-
-  defp count(string, char), do: length(String.split(string, char)) - 1
 
   defp escape(text), do: Regex.replace(@reserved, text, "\\\\\\0")
 end

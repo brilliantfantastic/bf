@@ -9,7 +9,6 @@ defmodule BrilliantFantastic.Thoughts.Text.Bluesky do
 
   @limit 300
   @link ~r{https?://[^\s]+}u
-  @trailing_punctuation ~r/[.,;:!?)\]}"'”’]+$/u
   # A handle is a domain name, after a space, an opening bracket or the start.
   @mention ~r/(?<=^|[\s(])@([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z][a-z0-9-]*[a-z0-9])/iu
   @hashtag ~r/(?<=^|\s)[#＃](\S+)/u
@@ -100,7 +99,7 @@ defmodule BrilliantFantastic.Thoughts.Text.Bluesky do
 
   defp links(text) do
     for [{start, length}] <- Regex.scan(@link, text, return: :index) do
-      url = Regex.replace(@trailing_punctuation, binary_part(text, start, length), "")
+      {url, _trailing} = Text.trim_link(binary_part(text, start, length))
       facet(start, byte_size(url), %{"$type" => "app.bsky.richtext.facet#link", "uri" => url})
     end
   end
