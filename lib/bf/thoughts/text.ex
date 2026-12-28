@@ -13,30 +13,75 @@ defmodule BrilliantFantastic.Thoughts.Text do
 
   @link ~r{https?://[^\s]+}
   @break_line ~r/^[ \t]*---[ \t]*$/m
+  @sentence_punctuation ~w(. , ; : ! ? " ' ” ’)
+  @brackets %{")" => "(", "]" => "[", "}" => "{"}
 
   @doc """
   Splits text into links and the text around them: `{:link, url}` for
-  each link, plain strings for the rest.
+  each link, plain strings for the rest. Punctuation that ends the
+  sentence around a link isn't part of it (see `trim_link/1`).
   """
   @spec linkify(String.t()) :: [String.t() | {:link, String.t()}]
   def linkify(text) do
     @link
     |> Regex.split(text, include_captures: true, trim: true)
-    |> Enum.map(fn part ->
-      if String.starts_with?(part, ["http://", "https://"]), do: {:link, part}, else: part
+    |> Enum.flat_map(fn part ->
+      if String.starts_with?(part, ["http://", "https://"]), do: link_parts(part), else: [part]
+    end)
+    |> join_text()
+  end
+
+  defp link_parts(link) do
+    case trim_link(link) do
+      {url, ""} -> [{:link, url}]
+      {url, trailing} -> [{:link, url}, trailing]
+    end
+  end
+
+  @doc """
+  Splits a link found in text from the punctuation that ends the sentence
+  around it: `{url, trailing}`. A closing bracket stays in the link when
+  it closes one opened there, as in
+  `https://en.wikipedia.org/wiki/Elixir_(programming_language)`.
+  """
+  @spec trim_link(String.t()) :: {String.t(), String.t()}
+  def trim_link(link, trailing \\ "") do
+    {rest, last} = String.split_at(link, -1)
+
+    cond do
+      last in @sentence_punctuation ->
+        trim_link(rest, last <> trailing)
+
+      Map.has_key?(@brackets, last) and count(rest, @brackets[last]) <= count(rest, last) ->
+        trim_link(rest, last <> trailing)
+
+      true ->
+        {link, trailing}
+    end
+  end
+
+  defp count(string, char), do: length(String.split(string, char)) - 1
+
+  # Text next to text, as trimming a link leaves it, becomes one string.
+  defp join_text(parts) do
+    parts
+    |> Enum.chunk_by(&is_binary/1)
+    |> Enum.flat_map(fn
+      [text | _] = texts when is_binary(text) -> [Enum.join(texts)]
+      links -> links
     end)
   end
 
   @doc """
-  The link a Thought's card previews: the last one in the text, without
-  punctuation that ends the sentence around it. `nil` when there's none.
+  The link a Thought's card previews: the last one in the text. `nil`
+  when there's none.
   """
   @spec card_link(String.t()) :: String.t() | nil
   def card_link(text) do
-    case Regex.scan(@link, text) do
-      [] -> nil
-      links -> Regex.replace(~r/[.,;:!?)\]}"'”’]+$/u, links |> List.last() |> hd(), "")
-    end
+    Enum.reduce(linkify(text), nil, fn
+      {:link, url}, _last -> url
+      _text, last -> last
+    end)
   end
 
   @doc """
@@ -49,13 +94,23 @@ defmodule BrilliantFantastic.Thoughts.Text do
   def without_card_link(text, card_url) do
     case text |> String.trim_trailing() |> linkify() |> Enum.reverse() do
       [{:link, url} | rest] ->
-        if site(url) == site(card_url),
-          do: rest |> Enum.reverse() |> join() |> String.trim_trailing(),
-          else: text
+        drop_card_link(text, url, rest, card_url)
+
+      # The link ends the text but for the punctuation after it.
+      [trailing, {:link, url} | rest] ->
+        if String.match?(trailing, ~r/\s/),
+          do: text,
+          else: drop_card_link(text, url, rest, card_url)
 
       _ ->
         text
     end
+  end
+
+  defp drop_card_link(text, url, rest, card_url) do
+    if site(url) == site(card_url),
+      do: rest |> Enum.reverse() |> join() |> String.trim_trailing(),
+      else: text
   end
 
   @doc "The text split at its `---` lines."

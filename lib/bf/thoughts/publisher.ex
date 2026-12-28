@@ -12,6 +12,8 @@ defmodule BrilliantFantastic.Thoughts.Publisher do
       by an admin; not retried
     * `{:error, {:refused, message}}`: the platform turned it down;
       sending it again won't help, so it isn't retried
+    * `{:error, {:uncertain, message}}`: it may or may not be on the
+      platform, and there's no way to check; an admin decides
     * `{:error, message}`: it failed and is worth trying again
   """
 
@@ -19,7 +21,8 @@ defmodule BrilliantFantastic.Thoughts.Publisher do
 
   @type result ::
           {:ok, map()}
-          | {:error, :reconnect_needed | {:refused, String.t()} | String.t()}
+          | {:error,
+             :reconnect_needed | {:refused, String.t()} | {:uncertain, String.t()} | String.t()}
 
   @doc "Sends the Echo, with its Thought preloaded."
   @callback publish(Echo.t()) :: result()

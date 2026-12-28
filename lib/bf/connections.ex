@@ -202,6 +202,20 @@ defmodule BrilliantFantastic.Connections do
     end
   end
 
+  @doc """
+  The LinkedIn connection, if its token hasn't expired. Returns
+  `{:error, :reconnect_needed}` otherwise, for an Echo to fail without
+  retrying.
+  """
+  @spec linkedin_session(DateTime.t()) :: {:ok, Connection.t()} | {:error, :reconnect_needed}
+  def linkedin_session(now \\ DateTime.utc_now()) do
+    connection = get_connection(:linkedin)
+
+    if reconnect_needed?(connection, now),
+      do: {:error, :reconnect_needed},
+      else: {:ok, connection}
+  end
+
   ## Helpers
 
   # Not logged: Ecto logs the values it writes as they were before they're

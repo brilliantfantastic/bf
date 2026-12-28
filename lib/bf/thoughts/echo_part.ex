@@ -6,6 +6,10 @@ defmodule BrilliantFantastic.Thoughts.EchoPart do
   where people see it. `record` is the post exactly as it's sent and `cid`
   its content ID, both saved before sending so a retry sends the same
   request.
+
+  A LinkedIn Echo has one part, with no key since LinkedIn names the post
+  itself: its `record` is the post as it's sent, saved just before sending.
+  An attempt that finds it there knows an earlier one may have posted.
   """
   use Ecto.Schema
 
@@ -23,6 +27,5 @@ defmodule BrilliantFantastic.Thoughts.EchoPart do
   def changeset(part, attrs) do
     part
     |> cast(attrs, [:key, :uri, :url, :cid, :record])
-    |> validate_required([:key])
   end
 end
