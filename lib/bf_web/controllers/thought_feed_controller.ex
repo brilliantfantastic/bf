@@ -16,6 +16,8 @@ defmodule BrilliantFantasticWeb.ThoughtFeedController do
 
     conn
     |> put_resp_content_type("application/atom+xml")
+    # Feeds are for readers, not search results.
+    |> put_resp_header("x-robots-tag", "noindex")
     |> send_resp(200, xml)
   end
 end

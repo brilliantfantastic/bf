@@ -7,6 +7,7 @@ defmodule BrilliantFantasticWeb.FeedControllerTest do
     conn = get(conn, ~p"/blog/feed.xml")
 
     assert ["application/atom+xml" <> _] = get_resp_header(conn, "content-type")
+    assert get_resp_header(conn, "x-robots-tag") == ["noindex"]
 
     feed = conn |> response(200) |> LazyHTML.from_document()
     assert feed |> LazyHTML.query("feed > id") |> LazyHTML.text() =~ "/blog"
