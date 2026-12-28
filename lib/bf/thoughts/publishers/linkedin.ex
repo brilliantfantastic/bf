@@ -192,7 +192,6 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
     do: "Couldn't reach LinkedIn: #{Exception.message(exception)}"
 
   defp describe(reason) when is_binary(reason), do: reason
-  defp describe(reason), do: inspect(reason)
 
   defp message(%{"message" => message}) when is_binary(message), do: message
   defp message(body) when is_binary(body) and body != "", do: body
