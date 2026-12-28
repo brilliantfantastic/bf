@@ -4029,7 +4029,7 @@ div:hover > .nav-available-sign {
 .composer-site-preview .logbook-show > div { margin-top: 0; }
 
 /* The composer: the Thought is a sheet, and its Echoes a stub along a
-   perforated line below it, pinned on with brass fasteners. */
+   perforated line below it. */
 
 .composer-sheet {
   padding: 1.25rem;
@@ -4046,17 +4046,6 @@ div:hover > .nav-available-sign {
   background:
     linear-gradient(to right, color-mix(in oklch, var(--color-base-content) 30%, transparent) 50%, transparent 0) left center / 0.75rem 1.5px repeat-x,
     linear-gradient(to bottom, var(--color-base-100) 50%, var(--color-base-200) 50%);
-}
-
-/* Brass fasteners at each end of the tear line, pinning the stub on. */
-.composer-fastener {
-  position: absolute;
-  z-index: 1;
-  top: 50%;
-  width: 1.75rem;
-  height: 1.75rem;
-  translate: 0 -40%;
-  filter: drop-shadow(0 1.5px 1px color-mix(in oklch, var(--color-base-content) 35%, transparent));
 }
 
 .composer-stub {

@@ -301,10 +301,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
             </div>
           </section>
 
-          <div class="composer-tear" aria-hidden="true">
-            <.fastener id="fastener-left" class="composer-fastener left-3" />
-            <.fastener id="fastener-right" class="composer-fastener right-3" />
-          </div>
+          <div class="composer-tear" aria-hidden="true"></div>
 
           <fieldset id="platforms" class="composer-stub space-y-3">
             <legend class="sr-only">Echo to</legend>
@@ -520,34 +517,6 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
         </p>
       </div>
     </div>
-    """
-  end
-
-  attr :id, :string, required: true
-  attr :class, :string, default: nil
-
-  # A brass paper fastener: a domed head, its two legs spread out where
-  # they were pressed through. It pins the Echoes to the Thought.
-  defp fastener(assigns) do
-    ~H"""
-    <svg id={@id} viewBox="0 0 32 32" class={@class}>
-      <defs>
-        <linearGradient id={"#{@id}-leg"} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#e9c46a" />
-          <stop offset="1" stop-color="#a8761f" />
-        </linearGradient>
-        <radialGradient id={"#{@id}-head"} cx="0.35" cy="0.3" r="0.75">
-          <stop offset="0" stop-color="#fff6d5" />
-          <stop offset="0.35" stop-color="#e8bf57" />
-          <stop offset="0.8" stop-color="#b07d22" />
-          <stop offset="1" stop-color="#7c5414" />
-        </radialGradient>
-      </defs>
-      <path d="M14.5 15 L5 29.5 L8 30.5 L17 17 Z" fill={"url(##{@id}-leg)"} />
-      <path d="M17.5 15 L27 29.5 L24 30.5 L15 17 Z" fill={"url(##{@id}-leg)"} />
-      <circle cx="16" cy="13" r="9" fill={"url(##{@id}-head)"} stroke="#6f4a10" stroke-width="0.6" />
-      <ellipse cx="13" cy="9.5" rx="3.2" ry="1.8" fill="#fffbe9" opacity="0.55" />
-    </svg>
     """
   end
 
