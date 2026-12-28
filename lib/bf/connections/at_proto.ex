@@ -42,7 +42,7 @@ defmodule BrilliantFantastic.Connections.AtProto do
       url: "/xrpc/com.atproto.server.createSession",
       json: %{identifier: identifier, password: password}
     )
-    |> handle(service)
+    |> handle_session(fallback_service: service)
   end
 
   @doc "Renews a session with its refresh token."
@@ -54,7 +54,7 @@ defmodule BrilliantFantastic.Connections.AtProto do
       url: "/xrpc/com.atproto.server.refreshSession",
       auth: {:bearer, refresh_jwt}
     )
-    |> handle(service)
+    |> handle_session(fallback_service: service)
   end
 
   @doc """
@@ -185,7 +185,9 @@ defmodule BrilliantFantastic.Connections.AtProto do
 
   defp handle_write({:error, exception}), do: {:error, exception}
 
-  defp handle({:ok, %Req.Response{status: 200, body: body}}, service) do
+  # The session as it's saved. Its "service" is the account's own PDS,
+  # from its DID document, or the one asked when that doesn't name one.
+  defp handle_session({:ok, %Req.Response{status: 200, body: body}}, fallback_service: service) do
     {:ok,
      %{
        "did" => body["did"],
@@ -197,13 +199,13 @@ defmodule BrilliantFantastic.Connections.AtProto do
   end
 
   # A wrong app password, or an expired or revoked refresh token.
-  defp handle({:ok, %Req.Response{status: status}}, _service) when status in [400, 401],
+  defp handle_session({:ok, %Req.Response{status: status}}, _opts) when status in [400, 401],
     do: {:error, :unauthorized}
 
-  defp handle({:ok, %Req.Response{status: status, body: body}}, _service),
+  defp handle_session({:ok, %Req.Response{status: status, body: body}}, _opts),
     do: {:error, {:http, status, body}}
 
-  defp handle({:error, exception}, _service), do: {:error, exception}
+  defp handle_session({:error, exception}, _opts), do: {:error, exception}
 
   # The account's own PDS, from its DID document, so later calls go
   # straight there rather than through bsky.social.
