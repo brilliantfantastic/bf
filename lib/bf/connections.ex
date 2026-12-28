@@ -204,10 +204,12 @@ defmodule BrilliantFantastic.Connections do
 
   ## Helpers
 
+  # Not logged: Ecto logs the values it writes as they were before they're
+  # encrypted, which would put the tokens in the log.
   defp save(platform, attrs) do
     (get_connection(platform) || %Connection{platform: platform})
     |> Connection.changeset(attrs)
-    |> Repo.insert_or_update()
+    |> Repo.insert_or_update(log: false)
   end
 
   defp bluesky_config, do: Application.get_env(:bf, :bluesky, [])
