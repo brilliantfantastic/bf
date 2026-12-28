@@ -26,16 +26,16 @@ defmodule BrilliantFantastic.Thoughts.Text do
     @link
     |> Regex.split(text, include_captures: true, trim: true)
     |> Enum.flat_map(fn part ->
-      if String.starts_with?(part, ["http://", "https://"]) do
-        case trim_link(part) do
-          {url, ""} -> [{:link, url}]
-          {url, trailing} -> [{:link, url}, trailing]
-        end
-      else
-        [part]
-      end
+      if String.starts_with?(part, ["http://", "https://"]), do: link_parts(part), else: [part]
     end)
     |> join_text()
+  end
+
+  defp link_parts(link) do
+    case trim_link(link) do
+      {url, ""} -> [{:link, url}]
+      {url, trailing} -> [{:link, url}, trailing]
+    end
   end
 
   @doc """
