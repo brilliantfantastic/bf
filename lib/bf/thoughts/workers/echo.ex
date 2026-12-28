@@ -1,7 +1,7 @@
-defmodule BrilliantFantastic.Thoughts.PublishEcho do
+defmodule BrilliantFantastic.Thoughts.Workers.Echo do
   @moduledoc """
   Sends a `pending` Echo to its platform. One job per Echo, queued with it
-  when Jamie confirms a Thought (see `BrilliantFantastic.Thoughts.publish/2`).
+  when an admin confirms a Thought (see `BrilliantFantastic.Thoughts.publish/2`).
 
   Sending isn't built yet: Bluesky comes in BF-211 and LinkedIn in BF-212.
   Until then the job snoozes, so the Echoes queued meanwhile wait for the

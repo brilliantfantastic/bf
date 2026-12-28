@@ -2,7 +2,7 @@ defmodule BrilliantFantastic.Thoughts.Text do
   @moduledoc """
   A Thought's text as each place shows it.
 
-  Jamie writes one text for every platform. A line holding only `---`
+  An admin writes one text for every platform. A line holding only `---`
   forces a new post in the Bluesky thread; elsewhere it's a paragraph
   break. When the text ends with the link its card previews, the card
   stands in for that link, on the site and in every Echo.

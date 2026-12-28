@@ -10,7 +10,8 @@ defmodule BrilliantFantastic.Thoughts do
   import Ecto.Query
 
   alias BrilliantFantastic.Repo
-  alias BrilliantFantastic.Thoughts.{Echo, PublishEcho, Thought}
+  alias BrilliantFantastic.Thoughts.{Echo, Thought}
+  alias BrilliantFantastic.Thoughts.Workers
 
   @platforms ~w(bluesky linkedin)
 
@@ -128,7 +129,7 @@ defmodule BrilliantFantastic.Thoughts do
 
   @doc """
   Publishes a Thought: saves it with the next number, live on the site at
-  once, and creates a `pending` Echo and its `PublishEcho` job for each
+  once, and creates a `pending` Echo and its `Workers.Echo` job for each
   platform, all in one transaction.
 
   `attrs` are the Thought's `:body` (required) and `:link_card`, if any.
@@ -169,7 +170,7 @@ defmodule BrilliantFantastic.Thoughts do
              %Echo{thought_id: thought.id}
              |> Echo.changeset(%{platform: platform, state: :pending})
              |> Repo.insert(),
-           {:ok, _job} <- Oban.insert(PublishEcho.new_for(echo.id)) do
+           {:ok, _job} <- Oban.insert(Workers.Echo.new_for(echo.id)) do
         {:cont, {:ok, echoes ++ [echo]}}
       else
         error -> {:halt, error}

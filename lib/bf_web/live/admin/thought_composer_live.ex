@@ -1,12 +1,12 @@
 defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   @moduledoc """
-  Where Jamie writes a Thought and publishes it. Requires sign-in.
+  Where an admin writes a Thought and publishes it. Requires sign-in.
 
   Two steps on one page, made for a phone:
 
     * **Compose:** the text, the Bluesky and LinkedIn switches, and the
       Bluesky thread split, shown as the text is written. The last link
-      gets a card, fetched in the background, which Jamie can remove.
+      gets a card, fetched in the background, which the admin can remove.
     * **Review:** exactly what each platform gets and the site page.
       Confirm publishes it (see `BrilliantFantastic.Thoughts.publish/2`).
 
@@ -150,7 +150,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     |> put_previews()
   end
 
-  # The card follows the last link. A new link starts a fetch; a link Jamie
+  # The card follows the last link. A new link starts a fetch; a link the admin
   # removed the card for stays without one.
   defp maybe_fetch_card(socket) do
     url = Text.card_link(socket.assigns.body)
