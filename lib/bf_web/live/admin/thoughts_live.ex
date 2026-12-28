@@ -1,13 +1,177 @@
 defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   @moduledoc """
-  The admin home for Thoughts, linking to the composer. Requires sign-in.
+  The admin home for Thoughts: every Thought with its Echoes' states, kept
+  up to date as their jobs run, and a link to the composer. Clicking a
+  Thought opens its page on the site in a new tab. Older Thoughts load a
+  page at a time as the list scrolls. Requires sign-in.
+
+  A `failed` Echo can be retried. An `uncertain` one may or may not have
+  posted, so an admin checks the platform and either pastes the address of
+  the post (**It posted**) or sends it again (**Send again**).
   """
   use BrilliantFantasticWeb, :live_view
 
+  alias BrilliantFantastic.Thoughts
+  alias BrilliantFantastic.Thoughts.Echo
+
+  @page_size 25
+
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, assign(socket, :page_title, "admin · thoughts")}
+    if connected?(socket), do: Thoughts.subscribe_echoes()
+
+    socket =
+      socket
+      |> assign(page_title: "admin · thoughts", posting: nil)
+      |> assign(newest: nil, oldest: nil, more?: false)
+      |> stream(:thoughts, [])
+      |> load_page()
+
+    {:ok, assign(socket, :thoughts_empty?, is_nil(socket.assigns.newest))}
   end
+
+  @impl true
+  def handle_info({:echo_changed, %Echo{thought_id: thought_id}}, socket) do
+    {:noreply, refresh_thought(socket, thought_id)}
+  end
+
+  @impl true
+  def handle_event("load_more", _params, socket) do
+    if socket.assigns.more?,
+      do: {:noreply, load_page(socket)},
+      else: {:noreply, socket}
+  end
+
+  def handle_event("retry", %{"id" => id}, socket) do
+    echo = Thoughts.get_echo!(id)
+
+    socket =
+      case Thoughts.retry_echo(echo) do
+        {:ok, _echo} -> socket
+        {:error, _reason} -> put_flash(socket, :error, "That Echo isn't failed any more.")
+      end
+
+    {:noreply, refresh_thought(socket, echo.thought_id)}
+  end
+
+  def handle_event("send_again", %{"id" => id}, socket) do
+    echo = Thoughts.get_echo!(id)
+
+    socket =
+      case Thoughts.send_echo_again(echo) do
+        {:ok, _echo} -> socket
+        {:error, _reason} -> put_flash(socket, :error, "That Echo isn't uncertain any more.")
+      end
+
+    {:noreply, refresh_thought(socket, echo.thought_id)}
+  end
+
+  def handle_event("start_posted", %{"id" => id}, socket) do
+    echo = Thoughts.get_echo!(id)
+    previous = socket.assigns.posting
+
+    socket
+    |> assign(:posting, %{echo: echo, form: to_form(Thoughts.change_echo_posted(echo))})
+    |> refresh_posting(previous)
+    |> refresh_thought(echo.thought_id)
+    |> then(&{:noreply, &1})
+  end
+
+  def handle_event("cancel_posted", _params, socket) do
+    previous = socket.assigns.posting
+
+    {:noreply, socket |> assign(:posting, nil) |> refresh_posting(previous)}
+  end
+
+  def handle_event("validate_posted", %{"echo" => params}, socket) do
+    %{echo: echo} = socket.assigns.posting
+    form = echo |> Thoughts.change_echo_posted(params) |> to_form(action: :validate)
+
+    {:noreply,
+     socket
+     |> assign(:posting, %{echo: echo, form: form})
+     |> refresh_thought(echo.thought_id)}
+  end
+
+  def handle_event("save_posted", %{"echo" => params}, socket) do
+    %{echo: echo} = socket.assigns.posting
+
+    case Thoughts.mark_echo_posted(echo, params) do
+      {:ok, _echo} ->
+        {:noreply,
+         socket
+         |> assign(:posting, nil)
+         |> refresh_thought(echo.thought_id)}
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        {:noreply,
+         socket
+         |> assign(:posting, %{echo: echo, form: to_form(changeset, action: :insert)})
+         |> refresh_thought(echo.thought_id)}
+
+      {:error, :not_uncertain} ->
+        {:noreply,
+         socket
+         |> assign(:posting, nil)
+         |> put_flash(:error, "That Echo isn't uncertain any more.")
+         |> refresh_thought(echo.thought_id)}
+    end
+  end
+
+  # Streams the next page of older Thoughts. `newest` and `oldest` are the
+  # numbers of the first and last Thoughts loaded so far.
+  defp load_page(socket) do
+    %{newest: newest, oldest: oldest} = socket.assigns
+    opts = if oldest, do: [before: oldest], else: []
+
+    {page, rest} =
+      opts
+      |> Keyword.put(:limit, @page_size + 1)
+      |> Thoughts.list_with_echoes()
+      |> Enum.split(@page_size)
+
+    case page do
+      [] ->
+        assign(socket, :more?, false)
+
+      [first | _] ->
+        socket
+        |> assign(newest: newest || first.number, oldest: List.last(page).number)
+        |> assign(:more?, rest != [])
+        |> stream(:thoughts, page)
+    end
+  end
+
+  # Re-streams the Thought, so its Echoes show their latest state and
+  # whether one has the "It posted" form open. A Thought newer than any
+  # loaded goes on top; one on a page not loaded yet, or one that's gone,
+  # is left alone.
+  defp refresh_thought(socket, thought_id) do
+    %{newest: newest, oldest: oldest} = socket.assigns
+
+    case Thoughts.get_with_echoes(thought_id) do
+      nil ->
+        socket
+
+      %{deleted_at: deleted_at} = thought when not is_nil(deleted_at) ->
+        stream_delete(socket, :thoughts, thought)
+
+      thought when is_nil(newest) or thought.number > newest ->
+        socket
+        |> assign(newest: thought.number, oldest: oldest || thought.number)
+        |> assign(:thoughts_empty?, false)
+        |> stream_insert(:thoughts, thought, at: 0)
+
+      thought when thought.number < oldest ->
+        socket
+
+      thought ->
+        stream_insert(socket, :thoughts, thought)
+    end
+  end
+
+  defp refresh_posting(socket, nil), do: socket
+  defp refresh_posting(socket, %{echo: echo}), do: refresh_thought(socket, echo.thought_id)
 
   @impl true
   def render(assigns) do
@@ -22,7 +186,205 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
           </.link>
         </:actions>
       </.header>
+
+      <p
+        :if={@thoughts_empty?}
+        id="no-thoughts"
+        class="rounded-box border border-dashed border-base-300 p-8 text-center text-base-content/70"
+      >
+        Nothing yet. Your first Thought will show up here.
+      </p>
+
+      <ol
+        :if={!@thoughts_empty?}
+        id="thoughts"
+        phx-update="stream"
+        phx-viewport-bottom={@more? && "load_more"}
+        class="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300"
+      >
+        <li
+          :for={{dom_id, thought} <- @streams.thoughts}
+          id={dom_id}
+          class="relative p-4 transition-colors hover:bg-base-200/60"
+        >
+          <div class="flex items-baseline gap-3">
+            <span class="font-mono text-sm text-base-content/50">#{thought.number}</span>
+            <%!-- Stretched over the whole row; the Echoes' controls sit above it. --%>
+            <a
+              id={"#{dom_id}-link"}
+              href={~p"/thoughts/#{thought.number}"}
+              target="_blank"
+              rel="noopener"
+              class="line-clamp-2 min-w-0 flex-1 whitespace-pre-line after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-box focus-visible:after:ring-2 focus-visible:after:ring-primary"
+              data-role="body"
+            >
+              {thought.body}
+            </a>
+            <time
+              datetime={DateTime.to_iso8601(thought.published_at)}
+              class="shrink-0 text-sm text-base-content/50"
+            >
+              {Calendar.strftime(thought.published_at, "%b %-d, %Y")}
+            </time>
+          </div>
+
+          <p :if={thought.echoes == []} class="mt-2 pl-8 text-sm text-base-content/50">
+            Only on the site.
+          </p>
+
+          <ul :if={thought.echoes != []} class="mt-3 space-y-2 pl-8">
+            <.echo :for={echo <- thought.echoes} echo={echo} posting={@posting} />
+          </ul>
+        </li>
+      </ol>
+
+      <%!-- Scrolling to the bottom loads more; the button is there for keyboards. --%>
+      <div :if={@more?} class="mt-4 flex justify-center">
+        <button
+          id="load-more"
+          type="button"
+          phx-click="load_more"
+          phx-disable-with="Loading…"
+          class="btn btn-sm btn-ghost"
+        >
+          Show older Thoughts
+        </button>
+      </div>
     </Layouts.app>
     """
   end
+
+  attr :echo, Echo, required: true
+  attr :posting, :map, default: nil
+
+  defp echo(assigns) do
+    assigns =
+      assign(assigns,
+        name: Thoughts.platform_name(assigns.echo.platform),
+        form:
+          assigns.posting && assigns.posting.echo.id == assigns.echo.id && assigns.posting.form
+      )
+
+    ~H"""
+    <li id={"echo-#{@echo.id}"} data-state={@echo.state} class="text-sm">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span class="w-20 font-semibold">{@name}</span>
+        <span class="inline-flex items-center gap-1.5" data-role="state">
+          <span
+            class={[
+              "size-2 shrink-0 rounded-full transition-colors",
+              dot_color(@echo.state),
+              @echo.state == :sending && "animate-pulse"
+            ]}
+            aria-hidden="true"
+          />
+          {state_label(@echo, @name)}
+        </span>
+        <a
+          :if={@echo.url && @echo.state in [:published, :delete_failed]}
+          id={"echo-#{@echo.id}-link"}
+          href={@echo.url}
+          target="_blank"
+          rel="noopener"
+          class="link link-hover relative z-10 inline-flex items-center gap-1"
+        >
+          View on {@name} <.icon name="hero-arrow-top-right-on-square" class="size-3.5" />
+        </a>
+
+        <div class="ml-auto flex items-center gap-2">
+          <button
+            :if={@echo.state == :failed}
+            id={"echo-#{@echo.id}-retry"}
+            type="button"
+            phx-click="retry"
+            phx-value-id={@echo.id}
+            phx-disable-with="Retrying…"
+            class="btn btn-xs btn-primary relative z-10"
+          >
+            <.icon name="hero-arrow-path" class="size-3.5" /> Retry
+          </button>
+          <%= if @echo.state == :uncertain && !@form do %>
+            <button
+              id={"echo-#{@echo.id}-posted"}
+              type="button"
+              phx-click="start_posted"
+              phx-value-id={@echo.id}
+              class="btn btn-xs relative z-10"
+            >
+              It posted
+            </button>
+            <button
+              id={"echo-#{@echo.id}-send-again"}
+              type="button"
+              phx-click="send_again"
+              phx-value-id={@echo.id}
+              phx-disable-with="Sending…"
+              data-confirm={"Send this to #{@name} again? Check first that it didn't post, or it will be there twice."}
+              class="btn btn-xs btn-primary relative z-10"
+            >
+              Send again
+            </button>
+          <% end %>
+        </div>
+      </div>
+
+      <p
+        :if={@echo.last_error && @echo.state in [:pending, :failed, :uncertain]}
+        class="mt-1 pl-23 text-base-content/60"
+        data-role="error"
+      >
+        {@echo.last_error}
+      </p>
+
+      <.form
+        :if={@form}
+        for={@form}
+        id={"echo-#{@echo.id}-posted-form"}
+        phx-change="validate_posted"
+        phx-submit="save_posted"
+        class="relative z-10 mt-2 flex flex-wrap items-start gap-2 pl-23"
+      >
+        <div class="min-w-64 flex-1">
+          <.input
+            field={@form[:url]}
+            type="url"
+            placeholder={"The post's address on #{@name}"}
+            autocomplete="off"
+            phx-mounted={JS.focus()}
+          />
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary" phx-disable-with="Saving…">
+          Save
+        </button>
+        <button type="button" phx-click="cancel_posted" class="btn btn-sm btn-ghost">
+          Cancel
+        </button>
+      </.form>
+    </li>
+    """
+  end
+
+  defp state_label(%Echo{state: :pending, last_error: error}, _name) when is_binary(error),
+    do: "Trying again soon"
+
+  defp state_label(%Echo{state: :uncertain}, name), do: "Might have posted. Check #{name}."
+
+  defp state_label(%Echo{state: state}, _name) do
+    case state do
+      :pending -> "Waiting to send"
+      :sending -> "Sending…"
+      :published -> "Published"
+      :failed -> "Failed"
+      :removed -> "Removed from the platform"
+      :deleting -> "Deleting…"
+      :deleted -> "Deleted"
+      :delete_failed -> "Couldn't delete. Remove it by hand."
+    end
+  end
+
+  defp dot_color(state) when state in [:pending, :sending, :deleting], do: "bg-info"
+  defp dot_color(:published), do: "bg-success"
+  defp dot_color(state) when state in [:failed, :delete_failed], do: "bg-error"
+  defp dot_color(:uncertain), do: "bg-warning"
+  defp dot_color(_state), do: "bg-base-300"
 end

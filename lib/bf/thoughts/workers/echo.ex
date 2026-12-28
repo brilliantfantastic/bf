@@ -10,6 +10,8 @@ defmodule BrilliantFantastic.Thoughts.Workers.Echo do
   attempts. Expired credentials ("reconnect needed") and a refusal fail it
   at once, since trying again won't help. An Echo that may or may not have
   posted, with no way to check, is `uncertain` and waits for an admin.
+  Every change is broadcast (see `BrilliantFantastic.Thoughts.subscribe_echoes/0`),
+  so the admin's list of Thoughts keeps up.
 
   A platform with no publisher configured snoozes, so its Echoes wait for
   one instead of failing.
@@ -19,7 +21,7 @@ defmodule BrilliantFantastic.Thoughts.Workers.Echo do
     max_attempts: 5,
     unique: [keys: [:echo_id], period: :infinity]
 
-  alias BrilliantFantastic.Repo
+  alias BrilliantFantastic.{Repo, Thoughts}
   alias BrilliantFantastic.Thoughts.{Echo, Publisher}
 
   @sendable [:pending, :sending, :failed]
@@ -75,5 +77,7 @@ defmodule BrilliantFantastic.Thoughts.Workers.Echo do
     end
   end
 
-  defp update!(echo, attrs), do: echo |> Echo.changeset(attrs) |> Repo.update!()
+  defp update!(echo, attrs) do
+    echo |> Echo.changeset(attrs) |> Repo.update!() |> Thoughts.broadcast_echo()
+  end
 end

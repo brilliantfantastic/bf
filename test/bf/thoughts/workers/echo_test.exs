@@ -90,6 +90,17 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
       assert part2.cid == ContentId.of(second)
     end
 
+    test "tells subscribers as its state changes" do
+      stub_bluesky(:ok)
+      echo = echo_fixture(%{body: "Hello."})
+      BrilliantFantastic.Thoughts.subscribe_echoes()
+
+      assert run(echo) == :ok
+
+      assert_received {:echo_changed, %Echo{id: id, state: :sending}} when id == echo.id
+      assert_received {:echo_changed, %Echo{id: id, state: :published}} when id == echo.id
+    end
+
     test "turns links, hashtags and mentions that resolve into facets" do
       stub_bluesky(:ok, %{
         "/xrpc/com.atproto.identity.resolveHandle" => fn conn ->

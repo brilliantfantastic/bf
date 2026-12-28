@@ -161,6 +161,119 @@ defmodule BrilliantFantastic.Thoughts do
     end)
   end
 
+  ## Echoes in the admin
+
+  @echoes_topic "echoes"
+
+  @doc """
+  Thoughts that aren't deleted, newest first, with all their Echoes
+  whatever their state, for the admin.
+
+  ## Options
+
+    * `:limit`: at most this many
+    * `:before`: only those numbered below this, for the next page
+  """
+  @spec list_with_echoes(keyword()) :: [Thought.t()]
+  def list_with_echoes(opts \\ []) do
+    query =
+      not_deleted()
+      |> order_by(desc: :number)
+      |> preload(echoes: ^order_by(Echo, :platform))
+
+    query =
+      case Keyword.fetch(opts, :before) do
+        {:ok, number} -> where(query, [t], t.number < ^number)
+        :error -> query
+      end
+
+    query =
+      case Keyword.fetch(opts, :limit) do
+        {:ok, count} -> limit(query, ^count)
+        :error -> query
+      end
+
+    Repo.all(query)
+  end
+
+  @doc "A Thought, deleted or not, with all its Echoes, or nil."
+  @spec get_with_echoes(integer()) :: Thought.t() | nil
+  def get_with_echoes(id) do
+    Thought |> Repo.get(id) |> Repo.preload(echoes: order_by(Echo, :platform))
+  end
+
+  @doc "Finds an Echo by id. Raises if there's none."
+  @spec get_echo!(integer()) :: Echo.t()
+  def get_echo!(id), do: Repo.get!(Echo, id)
+
+  @doc """
+  Subscribes the caller to Echo changes. Each one arrives as
+  `{:echo_changed, echo}`.
+  """
+  @spec subscribe_echoes() :: :ok | {:error, term()}
+  def subscribe_echoes, do: Phoenix.PubSub.subscribe(BrilliantFantastic.PubSub, @echoes_topic)
+
+  @doc "Tells subscribers an Echo changed, and returns it."
+  @spec broadcast_echo(Echo.t()) :: Echo.t()
+  def broadcast_echo(%Echo{} = echo) do
+    Phoenix.PubSub.broadcast(BrilliantFantastic.PubSub, @echoes_topic, {:echo_changed, echo})
+    echo
+  end
+
+  @doc """
+  Sends a `failed` Echo again: it's `pending` with a new job. Its saved
+  `parts` stay, so a Bluesky thread that may have gone out is checked for
+  before it's sent again.
+  """
+  @spec retry_echo(Echo.t()) :: {:ok, Echo.t()} | {:error, :not_failed}
+  def retry_echo(%Echo{state: :failed} = echo), do: requeue(echo, %{})
+  def retry_echo(%Echo{}), do: {:error, :not_failed}
+
+  @doc """
+  Sends an `uncertain` Echo again, once an admin has checked it didn't post:
+  it's `pending` with a new job. Its saved `parts` are cleared, since the
+  publisher takes them as a sign of an attempt that stopped mid-send and
+  wouldn't send.
+  """
+  @spec send_echo_again(Echo.t()) :: {:ok, Echo.t()} | {:error, :not_uncertain}
+  def send_echo_again(%Echo{state: :uncertain} = echo), do: requeue(echo, %{parts: []})
+  def send_echo_again(%Echo{}), do: {:error, :not_uncertain}
+
+  @doc """
+  Marks an `uncertain` Echo `published` at the address an admin found it at.
+  See `Echo.posted_changeset/2`.
+  """
+  @spec mark_echo_posted(Echo.t(), map()) ::
+          {:ok, Echo.t()} | {:error, Ecto.Changeset.t()} | {:error, :not_uncertain}
+  def mark_echo_posted(%Echo{state: :uncertain} = echo, attrs) do
+    with {:ok, echo} <- echo |> Echo.posted_changeset(attrs) |> Repo.update() do
+      {:ok, broadcast_echo(echo)}
+    end
+  end
+
+  def mark_echo_posted(%Echo{}, _attrs), do: {:error, :not_uncertain}
+
+  @doc "A form's changeset for `mark_echo_posted/2`."
+  @spec change_echo_posted(Echo.t(), map()) :: Ecto.Changeset.t()
+  def change_echo_posted(%Echo{} = echo, attrs \\ %{}), do: Echo.posted_changeset(echo, attrs)
+
+  # The job that sent it before was cancelled or discarded, so its
+  # uniqueness doesn't stand in the way of a new one.
+  defp requeue(echo, attrs) do
+    attrs = Map.merge(attrs, %{state: :pending, last_error: nil})
+
+    Repo.transact(fn ->
+      with {:ok, echo} <- echo |> Echo.changeset(attrs) |> Repo.update(),
+           {:ok, _job} <- Oban.insert(Workers.Echo.new_for(echo.id)) do
+        {:ok, echo}
+      end
+    end)
+    |> case do
+      {:ok, echo} -> {:ok, broadcast_echo(echo)}
+      error -> error
+    end
+  end
+
   defp validate_something_to_say(changeset) do
     body = Ecto.Changeset.get_field(changeset, :body) || ""
 
