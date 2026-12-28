@@ -35,10 +35,12 @@ defmodule BrilliantFantastic.Thoughts.Workers.Echo do
             {:snooze, 3600}
 
           publisher ->
-            echo
-            |> update!(%{state: :sending, attempts: echo.attempts + 1})
-            |> Repo.preload(:thought)
-            |> send_with(publisher, job)
+            echo =
+              echo
+              |> update!(%{state: :sending, attempts: echo.attempts + 1})
+              |> Repo.preload(:thought)
+
+            send_with(publisher, echo, job: job)
         end
 
       # Gone, or already sent or deleted: nothing to do.
@@ -47,7 +49,7 @@ defmodule BrilliantFantastic.Thoughts.Workers.Echo do
     end
   end
 
-  defp send_with(echo, publisher, job) do
+  defp send_with(publisher, echo, job: job) do
     case publisher.publish(echo) do
       {:ok, attrs} ->
         update!(echo, Map.merge(attrs, %{state: :published, last_error: nil}))
