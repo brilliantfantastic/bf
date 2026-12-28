@@ -260,71 +260,85 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           <:subtitle>Written once, echoed where it's switched on.</:subtitle>
         </.header>
 
-        <.form for={@form} id="thought-form" phx-change="change" phx-submit="review">
-          <label for="thought-body" class="sr-only">Thought</label>
-          <textarea
-            id="thought-body"
-            name={@form[:body].name}
-            rows="7"
-            phx-debounce="400"
-            placeholder="What's on your mind?"
-            class="w-full resize-y rounded-box border border-base-300 bg-base-100 p-4 text-lg leading-relaxed transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >{Phoenix.HTML.Form.normalize_value("textarea", @form[:body].value)}</textarea>
-          <p class="mt-1 text-xs text-base-content/60">
-            A line with only <code>---</code> starts a new Bluesky post.
-          </p>
-        </.form>
+        <div id="composer-ticket" class="composer-ticket">
+          <section id="thought-sheet" class="composer-sheet space-y-4">
+            <.form for={@form} id="thought-form" phx-change="change" phx-submit="review">
+              <label for="thought-body" class="sr-only">Thought</label>
+              <textarea
+                id="thought-body"
+                name={@form[:body].name}
+                rows="7"
+                phx-debounce="400"
+                placeholder="What's on your mind?"
+                class="w-full resize-y rounded-field border border-base-300 bg-base-100 p-4 text-lg leading-relaxed transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              >{Phoenix.HTML.Form.normalize_value("textarea", @form[:body].value)}</textarea>
+              <p class="mt-1 text-xs text-base-content/60">
+                A line with only <code>---</code> starts a new Bluesky post.
+              </p>
+            </.form>
 
-        <div id="link-card-slot">
-          <div
-            :if={@card_loading?}
-            id="link-card-loading"
-            class="flex animate-pulse items-center gap-3 rounded-box border border-base-300 p-3 text-sm text-base-content/60"
-          >
-            <.icon name="hero-link" class="size-4" /> Fetching a preview of {Text.site(@card_url)}…
+            <div id="link-card-slot">
+              <div
+                :if={@card_loading?}
+                id="link-card-loading"
+                class="flex animate-pulse items-center gap-3 rounded-box border border-base-300 p-3 text-sm text-base-content/60"
+              >
+                <.icon name="hero-link" class="size-4" />
+                Fetching a preview of {Text.site(@card_url)}…
+              </div>
+              <div :if={@card} id="link-card" class="relative">
+                <.card card={@card} />
+                <button
+                  id="remove-card"
+                  type="button"
+                  phx-click="remove_card"
+                  class="btn btn-circle btn-xs absolute top-2 right-2 shadow"
+                  aria-label="Remove the link card"
+                >
+                  <.icon name="hero-x-mark" class="size-4" />
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <div class="composer-tear" aria-hidden="true">
+            <.fastener id="fastener-left" class="composer-fastener left-3" />
+            <.fastener id="fastener-right" class="composer-fastener right-3" />
           </div>
-          <div :if={@card} id="link-card" class="relative">
-            <.card card={@card} />
-            <button
-              id="remove-card"
-              type="button"
-              phx-click="remove_card"
-              class="btn btn-circle btn-xs absolute top-2 right-2 shadow"
-              aria-label="Remove the link card"
+
+          <fieldset id="platforms" class="composer-stub space-y-3">
+            <legend class="sr-only">Echo to</legend>
+            <p class="text-sm font-semibold">Echoes</p>
+            <.switch
+              :for={platform <- Thoughts.platforms()}
+              platform={platform}
+              on={platform in @on}
+              reconnect?={@connections[platform].reconnect?}
+              note={note(platform, assigns)}
+              preview?={platform == "bluesky" and @thread != []}
             >
-              <.icon name="hero-x-mark" class="size-4" />
-            </button>
-          </div>
+              <ol
+                :if={platform == "bluesky"}
+                id="bluesky-split"
+                class="bsky-thread"
+              >
+                <li :for={{post, index} <- Enum.with_index(@thread, 1)} id={"bluesky-split-#{index}"}>
+                  <p class="whitespace-pre-wrap text-sm" phx-no-format><.bluesky_text text={post} handles={@handles} /></p>
+                  <p
+                    :if={@card && index == card_post(@thread, @card)}
+                    id="bluesky-split-card"
+                    class="mt-2 flex items-center gap-1.5 text-xs text-base-content/60"
+                  >
+                    <.icon name="hero-photo" class="size-3.5" /> Link card · {Text.site(@card.url)}
+                  </p>
+                  <span class="mt-1 block text-right text-xs text-base-content/50">
+                    {String.length(post)}/{Text.Bluesky.limit()}
+                  </span>
+                </li>
+              </ol>
+            </.switch>
+          </fieldset>
         </div>
-
-        <fieldset id="platforms" class="space-y-2">
-          <legend class="mb-2 text-sm font-semibold">Echo to</legend>
-          <.switch
-            :for={platform <- Thoughts.platforms()}
-            platform={platform}
-            on={platform in @on}
-            reconnect?={@connections[platform].reconnect?}
-            note={note(platform, @linkedin)}
-          />
-        </fieldset>
-
-        <section :if={"bluesky" in @on and @thread != []} id="bluesky-split" class="space-y-2">
-          <h2 class="text-sm font-semibold">
-            Bluesky thread · {length(@thread)} {if length(@thread) == 1, do: "post", else: "posts"}
-          </h2>
-          <ol class="space-y-2">
-            <li
-              :for={{post, index} <- Enum.with_index(@thread, 1)}
-              id={"bluesky-split-#{index}"}
-              class="rounded-box border border-base-300 p-3 text-sm"
-            >
-              <p class="whitespace-pre-wrap"><.bluesky_text text={post} handles={@handles} /></p>
-              <span class="mt-1 block text-right text-xs text-base-content/50">
-                {String.length(post)}/{Text.Bluesky.limit()}
-              </span>
-            </li>
-          </ol>
-        </section>
 
         <div class="fixed inset-x-0 bottom-0 z-30 border-t border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur">
           <div class="mx-auto flex max-w-2xl items-center justify-end gap-3">
@@ -407,10 +421,12 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     """
   end
 
-  defp note("linkedin", linkedin),
+  defp note("linkedin", %{linkedin: linkedin}),
     do: "#{format_count(String.length(linkedin))}/#{format_count(Text.LinkedIn.limit())}"
 
-  defp note("bluesky", _linkedin), do: "Split at #{Text.Bluesky.limit()} characters"
+  defp note("bluesky", %{thread: []}), do: "Split at #{Text.Bluesky.limit()} characters"
+  defp note("bluesky", %{thread: [_]}), do: "One post"
+  defp note("bluesky", %{thread: thread}), do: "A thread of #{length(thread)} posts"
 
   defp format_count(n) when n >= 1000,
     do: "#{div(n, 1000)},#{n |> rem(1000) |> Integer.to_string() |> String.pad_leading(3, "0")}"
@@ -421,6 +437,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   attr :on, :boolean, required: true
   attr :reconnect?, :boolean, required: true
   attr :note, :string, required: true
+  attr :preview?, :boolean, default: false
+  slot :inner_block, doc: "what the platform gets, shown while it's on and there's a preview"
 
   defp switch(assigns) do
     assigns = assign(assigns, :name, @names[assigns.platform])
@@ -428,47 +446,55 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     ~H"""
     <div
       id={"platform-#{@platform}"}
-      class="flex items-center gap-3 rounded-box border border-base-300 px-4 py-3"
+      class={[
+        "rounded-box border bg-base-100 transition-colors",
+        if(@on, do: "border-base-300", else: "border-base-300/60")
+      ]}
     >
-      <div class="min-w-0 flex-1">
-        <p class="flex items-center gap-2 font-medium">
-          <.platform_logo platform={@platform} />{@name}
-        </p>
-        <p class="text-xs text-base-content/60">
-          <%= if @reconnect? do %>
-            Not connected.
-          <% else %>
-            {@note}
-          <% end %>
-        </p>
+      <div class="flex items-center gap-3 px-4 py-3">
+        <div class="min-w-0 flex-1">
+          <p class="flex items-center gap-2 font-medium">
+            <.platform_logo platform={@platform} />{@name}
+          </p>
+          <p class="text-xs text-base-content/60">
+            <%= if @reconnect? do %>
+              Not connected.
+            <% else %>
+              {@note}
+            <% end %>
+          </p>
+        </div>
+        <.link
+          :if={@reconnect?}
+          id={"reconnect-#{@platform}"}
+          navigate={~p"/admin/connections"}
+          class="btn btn-sm btn-outline"
+        >
+          Reconnect
+        </.link>
+        <button
+          id={"toggle-#{@platform}"}
+          type="button"
+          role="switch"
+          aria-checked={to_string(@on)}
+          aria-label={"Echo to #{@name}"}
+          disabled={@reconnect?}
+          phx-click="toggle"
+          phx-value-platform={@platform}
+          class={[
+            "relative inline-flex h-7 w-12 flex-none items-center rounded-full transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40",
+            if(@on, do: "bg-primary", else: "bg-base-300")
+          ]}
+        >
+          <span class={[
+            "inline-block size-5 rounded-full bg-white shadow transition-transform duration-200",
+            if(@on, do: "translate-x-6", else: "translate-x-1")
+          ]} />
+        </button>
       </div>
-      <.link
-        :if={@reconnect?}
-        id={"reconnect-#{@platform}"}
-        navigate={~p"/admin/connections"}
-        class="btn btn-sm btn-outline"
-      >
-        Reconnect
-      </.link>
-      <button
-        id={"toggle-#{@platform}"}
-        type="button"
-        role="switch"
-        aria-checked={to_string(@on)}
-        aria-label={"Echo to #{@name}"}
-        disabled={@reconnect?}
-        phx-click="toggle"
-        phx-value-platform={@platform}
-        class={[
-          "relative inline-flex h-7 w-12 flex-none items-center rounded-full transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40",
-          if(@on, do: "bg-primary", else: "bg-base-300")
-        ]}
-      >
-        <span class={[
-          "inline-block size-5 rounded-full bg-white shadow transition-transform duration-200",
-          if(@on, do: "translate-x-6", else: "translate-x-1")
-        ]} />
-      </button>
+      <div :if={@on and @preview?} class="border-t border-base-300 px-4 py-3">
+        {render_slot(@inner_block)}
+      </div>
     </div>
     """
   end
@@ -494,6 +520,34 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
         </p>
       </div>
     </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :class, :string, default: nil
+
+  # A brass paper fastener: a domed head, its two legs spread out where
+  # they were pressed through. It pins the Echoes to the Thought.
+  defp fastener(assigns) do
+    ~H"""
+    <svg id={@id} viewBox="0 0 32 32" class={@class}>
+      <defs>
+        <linearGradient id={"#{@id}-leg"} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#e9c46a" />
+          <stop offset="1" stop-color="#a8761f" />
+        </linearGradient>
+        <radialGradient id={"#{@id}-head"} cx="0.35" cy="0.3" r="0.75">
+          <stop offset="0" stop-color="#fff6d5" />
+          <stop offset="0.35" stop-color="#e8bf57" />
+          <stop offset="0.8" stop-color="#b07d22" />
+          <stop offset="1" stop-color="#7c5414" />
+        </radialGradient>
+      </defs>
+      <path d="M14.5 15 L5 29.5 L8 30.5 L17 17 Z" fill={"url(##{@id}-leg)"} />
+      <path d="M17.5 15 L27 29.5 L24 30.5 L15 17 Z" fill={"url(##{@id}-leg)"} />
+      <circle cx="16" cy="13" r="9" fill={"url(##{@id}-head)"} stroke="#6f4a10" stroke-width="0.6" />
+      <ellipse cx="13" cy="9.5" rx="3.2" ry="1.8" fill="#fffbe9" opacity="0.55" />
+    </svg>
     """
   end
 
@@ -579,9 +633,29 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       assign(assigns, :segments, Text.Bluesky.segments(assigns.text, &assigns.handles[&1]))
 
     ~H"""
-    <span :for={segment <- @segments} class={is_tuple(segment) && "text-primary"} phx-no-format>{segment_text(segment)}</span>
+    <span
+      :for={segment <- @segments}
+      class={segment_class(segment, @handles)}
+      title={segment_title(segment, @handles)}
+      phx-no-format
+    >{segment_text(segment)}</span>
     """
   end
+
+  # A handle is called out from the start. Once it's looked up and no
+  # account has it, it's marked as going out as plain text.
+  defp segment_class({:handle, text}, handles),
+    do: if(missing?(text, handles), do: "bsky-mark bsky-mark-missing", else: "bsky-mark")
+
+  defp segment_class({_kind, _text}, _handles), do: "bsky-mark"
+  defp segment_class(_text, _handles), do: nil
+
+  defp segment_title({:handle, text}, handles),
+    do: if(missing?(text, handles), do: "No Bluesky account has this handle; sent as plain text")
+
+  defp segment_title(_segment, _handles), do: nil
+
+  defp missing?("@" <> handle, handles), do: Map.has_key?(handles, handle)
 
   defp segment_text({_kind, text}), do: text
   defp segment_text(text), do: text

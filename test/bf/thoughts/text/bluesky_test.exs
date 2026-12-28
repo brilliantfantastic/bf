@@ -133,8 +133,9 @@ defmodule BrilliantFantastic.Thoughts.Text.BlueskyTest do
              ]
     end
 
-    test "leaves a mention that doesn't resolve plain" do
-      assert Bluesky.segments("Hi @nobody.example", fn _ -> nil end) == ["Hi @nobody.example"]
+    test "marks a handle that doesn't resolve apart from a mention" do
+      assert Bluesky.segments("Hi @nobody.example", fn _ -> nil end) ==
+               ["Hi ", {:handle, "@nobody.example"}]
     end
   end
 end

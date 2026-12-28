@@ -154,12 +154,39 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLiveTest do
       lv |> form("#thought-form") |> render_submit()
       render_async(lv)
 
-      marked = ~s|#review-bluesky-1 span.text-primary|
+      marked = ~s|#review-bluesky-1 span.bsky-mark|
       assert has_element?(lv, marked, "@friend.example")
-      refute has_element?(lv, marked, "@nobody.example")
+      refute has_element?(lv, ~s|#review-bluesky-1 span.bsky-mark-missing|, "@friend.example")
+      assert has_element?(lv, ~s|#review-bluesky-1 span.bsky-mark-missing|, "@nobody.example")
       assert has_element?(lv, marked, "#elixir")
       assert has_element?(lv, marked, "https://bf.lol")
       refute has_element?(lv, marked, "https://bf.lol.")
+    end
+
+    test "the Bluesky thread shows under its switch, with handles and the card's post called out",
+         %{conn: conn} do
+      bluesky_connection_fixture()
+      stub_link_preview()
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new")
+
+      lv
+      |> form("#thought-form",
+        thought: %{
+          body: "Hi @someone.example\n---\nRead https://example.com/post today.\n---\nThe end."
+        }
+      )
+      |> render_change()
+
+      render_async(lv)
+
+      assert has_element?(
+               lv,
+               "#platform-bluesky #bluesky-split-1 span.bsky-mark",
+               "@someone.example"
+             )
+
+      assert has_element?(lv, "#bluesky-split-2 #bluesky-split-card")
+      refute has_element?(lv, "#bluesky-split-3 #bluesky-split-card")
     end
 
     test "each place in the review folds away under its header", %{conn: conn} do

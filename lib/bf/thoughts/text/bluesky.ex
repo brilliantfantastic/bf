@@ -56,14 +56,16 @@ defmodule BrilliantFantastic.Thoughts.Text.Bluesky do
   @doc """
   A post split for showing it as Bluesky will: `{kind, text}` for each
   facet, where kind is `:link`, `:mention` or `:tag`, and plain strings
-  around them. Takes the same `resolve_handle` as `facets/2`.
+  around them. Takes the same `resolve_handle` as `facets/2`. A handle it
+  doesn't resolve is `{:handle, text}`: written as a mention, but sent as
+  plain text.
   """
   @spec segments(String.t(), (String.t() -> String.t() | nil)) ::
-          [String.t() | {:link | :mention | :tag, String.t()}]
+          [String.t() | {:link | :mention | :handle | :tag, String.t()}]
   def segments(text, resolve_handle) do
     {segments, rest} =
       text
-      |> facets(resolve_handle)
+      |> facets(&(resolve_handle.(&1) || :unresolved))
       |> Enum.reduce({[], 0}, fn %{"index" => index, "features" => [feature]}, {acc, from} ->
         %{"byteStart" => start, "byteEnd" => stop} = index
         span = {kind(feature), binary_part(text, start, stop - start)}
@@ -74,6 +76,7 @@ defmodule BrilliantFantastic.Thoughts.Text.Bluesky do
   end
 
   defp kind(%{"$type" => "app.bsky.richtext.facet#link"}), do: :link
+  defp kind(%{"$type" => "app.bsky.richtext.facet#mention", "did" => :unresolved}), do: :handle
   defp kind(%{"$type" => "app.bsky.richtext.facet#mention"}), do: :mention
   defp kind(%{"$type" => "app.bsky.richtext.facet#tag"}), do: :tag
 
