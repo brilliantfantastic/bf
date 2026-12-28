@@ -351,6 +351,18 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
           />
           {state_label(@echo, @name)}
         </span>
+        <button
+          :if={@echo.state == :published}
+          id={"echo-#{@echo.id}-delete"}
+          type="button"
+          phx-click="delete_echo"
+          phx-value-id={@echo.id}
+          phx-disable-with="Deleting…"
+          data-confirm={"Delete this from #{@name}? The Thought stays on the site."}
+          class="btn btn-xs btn-ghost relative z-10 -mx-1 px-1.5 text-base-content/60 hover:text-error"
+        >
+          Delete
+        </button>
         <a
           :if={@echo.url && @echo.state in [:published, :delete_failed]}
           id={"echo-#{@echo.id}-link"}
@@ -396,18 +408,6 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
               Send again
             </button>
           <% end %>
-          <button
-            :if={@echo.state == :published}
-            id={"echo-#{@echo.id}-delete"}
-            type="button"
-            phx-click="delete_echo"
-            phx-value-id={@echo.id}
-            phx-disable-with="Deleting…"
-            data-confirm={"Delete this from #{@name}? The Thought stays on the site."}
-            class="btn btn-xs btn-ghost relative z-10 text-base-content/60 hover:text-error"
-          >
-            Delete
-          </button>
           <button
             :if={@echo.state == :delete_failed}
             id={"echo-#{@echo.id}-delete-again"}
