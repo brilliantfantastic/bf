@@ -23,3 +23,7 @@ _Avoid_: Post (a post is a blog post), segment, chunk
 **Removed Echo**:
 An Echo that disappeared from its platform without the site deleting it.
 _Avoid_: Deleted Echo (a deleted Echo is one the site took down)
+
+**Deleted Thought**:
+A Thought an admin took down. It leaves the site, its page answers 410 Gone, and its number is never used again. Its Echoes are deleted from their platforms and its follow-ups stay up.
+_Avoid_: Removed Thought (removed is for an Echo that disappeared on its own)

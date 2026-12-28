@@ -8,6 +8,12 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   A `failed` Echo can be retried. An `uncertain` one may or may not have
   posted, so an admin checks the platform and either pastes the address of
   the post (**It posted**) or sends it again (**Send again**).
+
+  **Delete** on a Thought takes it off the site and its Echoes off their
+  platforms; **Delete** on a published Echo takes just that Echo off its
+  platform while the Thought stays. A deleted Thought stays listed, marked deleted, until all its
+  Echoes are, so one that couldn't be deleted can be tried again or
+  removed by hand.
   """
   use BrilliantFantasticWeb, :live_view
 
@@ -61,6 +67,30 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
       case Thoughts.send_echo_again(echo) do
         {:ok, _echo} -> socket
         {:error, _reason} -> put_flash(socket, :error, "That Echo isn't uncertain any more.")
+      end
+
+    {:noreply, refresh_thought(socket, echo.thought_id)}
+  end
+
+  def handle_event("delete_thought", %{"id" => id}, socket) do
+    thought = Thoughts.get_with_echoes(String.to_integer(id))
+
+    socket =
+      case Thoughts.delete_thought(thought) do
+        {:ok, _thought} -> put_flash(socket, :info, "Thought ##{thought.number} deleted.")
+        {:error, _reason} -> put_flash(socket, :error, "Couldn't delete that Thought.")
+      end
+
+    {:noreply, refresh_thought(socket, thought.id)}
+  end
+
+  def handle_event("delete_echo", %{"id" => id}, socket) do
+    echo = Thoughts.get_echo!(id)
+
+    socket =
+      case Thoughts.delete_echo(echo) do
+        {:ok, _echo} -> socket
+        {:error, _reason} -> put_flash(socket, :error, "That Echo can't be deleted now.")
       end
 
     {:noreply, refresh_thought(socket, echo.thought_id)}
@@ -144,18 +174,24 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
 
   # Re-streams the Thought, so its Echoes show their latest state and
   # whether one has the "It posted" form open. A Thought newer than any
-  # loaded goes on top; one on a page not loaded yet, or one that's gone,
-  # is left alone.
+  # loaded goes on top; one on a page not loaded yet is left alone. A
+  # deleted one goes once all its Echoes are deleted.
   defp refresh_thought(socket, thought_id) do
-    %{newest: newest, oldest: oldest} = socket.assigns
-
     case Thoughts.get_with_echoes(thought_id) do
       nil ->
         socket
 
-      %{deleted_at: deleted_at} = thought when not is_nil(deleted_at) ->
-        stream_delete(socket, :thoughts, thought)
+      thought ->
+        if Thoughts.in_admin?(thought),
+          do: place_thought(socket, thought),
+          else: stream_delete(socket, :thoughts, thought)
+    end
+  end
 
+  defp place_thought(socket, thought) do
+    %{newest: newest, oldest: oldest} = socket.assigns
+
+    case thought do
       thought when is_nil(newest) or thought.number > newest ->
         socket
         |> assign(newest: thought.number, oldest: oldest || thought.number)
@@ -205,27 +241,62 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
         <li
           :for={{dom_id, thought} <- @streams.thoughts}
           id={dom_id}
-          class="relative p-4 transition-colors hover:bg-base-200/60"
+          data-deleted={thought.deleted_at && "true"}
+          class={[
+            "group relative p-4 transition-colors",
+            if(thought.deleted_at, do: "bg-base-200/40", else: "hover:bg-base-200/60")
+          ]}
         >
           <div class="flex items-baseline gap-3">
             <span class="font-mono text-sm text-base-content/50">#{thought.number}</span>
-            <%!-- Stretched over the whole row; the Echoes' controls sit above it. --%>
-            <a
-              id={"#{dom_id}-link"}
-              href={~p"/thoughts/#{thought.number}"}
-              target="_blank"
-              rel="noopener"
-              class="line-clamp-2 min-w-0 flex-1 whitespace-pre-line after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-box focus-visible:after:ring-2 focus-visible:after:ring-primary"
-              data-role="body"
-            >
-              {thought.body}
-            </a>
+            <%= if thought.deleted_at do %>
+              <%!-- Its page answers 410, so there's nothing to open. --%>
+              <span
+                id={"#{dom_id}-body"}
+                class="line-clamp-2 min-w-0 flex-1 whitespace-pre-line text-base-content/50 line-through decoration-base-content/30"
+                data-role="body"
+              >
+                {thought.body}
+              </span>
+              <span
+                id={"#{dom_id}-deleted"}
+                class="badge badge-sm badge-ghost shrink-0 self-center"
+              >
+                Deleted
+              </span>
+            <% else %>
+              <%!-- Stretched over the whole row; the controls sit above it. --%>
+              <a
+                id={"#{dom_id}-link"}
+                href={~p"/thoughts/#{thought.number}"}
+                target="_blank"
+                rel="noopener"
+                class="line-clamp-2 min-w-0 flex-1 whitespace-pre-line after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-box focus-visible:after:ring-2 focus-visible:after:ring-primary"
+                data-role="body"
+              >
+                {thought.body}
+              </a>
+            <% end %>
             <time
               datetime={DateTime.to_iso8601(thought.published_at)}
               class="shrink-0 text-sm text-base-content/50"
             >
               {Calendar.strftime(thought.published_at, "%b %-d, %Y")}
             </time>
+            <button
+              :if={!thought.deleted_at}
+              id={"#{dom_id}-delete"}
+              type="button"
+              phx-click="delete_thought"
+              phx-value-id={thought.id}
+              phx-disable-with="Deleting…"
+              data-confirm={delete_confirmation(thought)}
+              aria-label={"Delete Thought ##{thought.number}"}
+              title="Delete"
+              class="btn btn-ghost btn-xs btn-square relative z-10 self-center text-base-content/40 opacity-60 transition hover:text-error hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
+            >
+              <.icon name="hero-trash" class="size-4" />
+            </button>
           </div>
 
           <p :if={thought.echoes == []} class="mt-2 pl-8 text-sm text-base-content/50">
@@ -280,6 +351,18 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
           />
           {state_label(@echo, @name)}
         </span>
+        <button
+          :if={@echo.state == :published}
+          id={"echo-#{@echo.id}-delete"}
+          type="button"
+          phx-click="delete_echo"
+          phx-value-id={@echo.id}
+          phx-disable-with="Deleting…"
+          data-confirm={"Delete this from #{@name}? The Thought stays on the site."}
+          class="btn btn-xs btn-ghost relative z-10 -mx-1 px-1.5 text-base-content/60 hover:text-error"
+        >
+          Delete
+        </button>
         <a
           :if={@echo.url && @echo.state in [:published, :delete_failed]}
           id={"echo-#{@echo.id}-link"}
@@ -325,11 +408,25 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
               Send again
             </button>
           <% end %>
+          <button
+            :if={@echo.state == :delete_failed}
+            id={"echo-#{@echo.id}-delete-again"}
+            type="button"
+            phx-click="delete_echo"
+            phx-value-id={@echo.id}
+            phx-disable-with="Deleting…"
+            class="btn btn-xs relative z-10"
+          >
+            <.icon name="hero-arrow-path" class="size-3.5" /> Try again
+          </button>
         </div>
       </div>
 
       <p
-        :if={@echo.last_error && @echo.state in [:pending, :failed, :uncertain]}
+        :if={
+          @echo.last_error &&
+            @echo.state in [:pending, :failed, :uncertain, :deleting, :delete_failed]
+        }
         class="mt-1 pl-23 text-base-content/60"
         data-role="error"
       >
@@ -367,6 +464,9 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   defp state_label(%Echo{state: :pending, last_error: error}, _name) when is_binary(error),
     do: "Trying again soon"
 
+  defp state_label(%Echo{state: :deleting, last_error: error}, _name) when is_binary(error),
+    do: "Trying to delete again soon"
+
   defp state_label(%Echo{state: :uncertain}, name), do: "Might have posted. Check #{name}."
 
   defp state_label(%Echo{state: state}, _name) do
@@ -379,6 +479,21 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
       :deleting -> "Deleting…"
       :deleted -> "Deleted"
       :delete_failed -> "Couldn't delete. Remove it by hand."
+    end
+  end
+
+  defp delete_confirmation(%{echoes: []}),
+    do: "Delete this Thought? Its page will say it's gone."
+
+  defp delete_confirmation(%{echoes: echoes}) do
+    names =
+      echoes
+      |> Enum.reject(&(&1.state in [:deleted, :removed]))
+      |> Enum.map(&Thoughts.platform_name(&1.platform))
+
+    case names do
+      [] -> delete_confirmation(%{echoes: []})
+      names -> "Delete this Thought from the site and from #{Enum.join(names, " and ")}?"
     end
   end
 

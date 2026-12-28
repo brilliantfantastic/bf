@@ -14,6 +14,10 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
   card becomes an external embed on the post the composer's review shows
   it on (see `Text.Bluesky.card_index/2`); its image is uploaded when it's
   under Bluesky's 1 MB limit.
+
+  Deleting an Echo deletes each of its posts, replies first. Deleting a
+  post that's already gone succeeds, so a delete that stopped partway is
+  simply tried again.
   """
   @behaviour BrilliantFantastic.Thoughts.Publisher
 
@@ -32,6 +36,51 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
         do: check_then_send(echo, connection),
         else: send_thread(echo, connection, upload_thumb?: false)
     end
+  end
+
+  @impl true
+  def delete(%Echo{} = echo) do
+    case keys(echo) do
+      [] ->
+        :ok
+
+      keys ->
+        with {:ok, connection} <- session(), do: delete_posts(keys, connection)
+    end
+  end
+
+  # The thread's posts, last first. An Echo saved without its parts has
+  # only its first post's AT URI.
+  defp keys(%Echo{parts: [_ | _] = parts}),
+    do: parts |> Enum.map(& &1.key) |> Enum.reject(&is_nil/1) |> Enum.reverse()
+
+  defp keys(%Echo{platform_id: "at://" <> _ = uri}), do: [uri |> String.split("/") |> List.last()]
+  defp keys(%Echo{}), do: []
+
+  defp delete_posts(keys, connection) do
+    %{"service" => service, "access_jwt" => access_jwt} = connection.credentials
+
+    Enum.reduce_while(keys, :ok, fn key, :ok ->
+      case AtProto.delete_record(
+             service,
+             access_jwt,
+             connection.account_id,
+             Thread.collection(),
+             key
+           ) do
+        :ok ->
+          {:cont, :ok}
+
+        {:error, :expired_token} ->
+          {:halt, {:error, :reconnect_needed}}
+
+        {:error, {:refused, body}} ->
+          {:halt, {:error, {:refused, "Bluesky refused to delete it: #{message(body)}"}}}
+
+        {:error, reason} ->
+          {:halt, {:error, "Couldn't delete it from Bluesky: #{describe(reason)}"}}
+      end
+    end)
   end
 
   defp session do
