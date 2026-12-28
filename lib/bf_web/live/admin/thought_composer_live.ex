@@ -24,8 +24,6 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   alias BrilliantFantastic.{Connections, Media, Thoughts}
   alias BrilliantFantastic.Thoughts.{LinkCard, LinkPreview, Text, Thought}
 
-  @names %{"bluesky" => "Bluesky", "linkedin" => "LinkedIn"}
-
   @impl true
   def mount(_params, _session, socket) do
     connections = Map.new(Thoughts.platforms(), &{&1, connection(&1)})
@@ -438,7 +436,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   slot :inner_block, doc: "what the platform gets, shown while it's on and there's a preview"
 
   defp switch(assigns) do
-    assigns = assign(assigns, :name, @names[assigns.platform])
+    assigns = assign(assigns, :name, Thoughts.platform_name(assigns.platform))
 
     ~H"""
     <div

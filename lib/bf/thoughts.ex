@@ -14,6 +14,7 @@ defmodule BrilliantFantastic.Thoughts do
   alias BrilliantFantastic.Thoughts.Workers
 
   @platforms ~w(bluesky linkedin)
+  @platform_names %{"bluesky" => "Bluesky", "linkedin" => "LinkedIn"}
 
   @doc "Whether the Thoughts pages are on."
   @spec enabled?() :: boolean()
@@ -99,6 +100,10 @@ defmodule BrilliantFantastic.Thoughts do
   @doc "The platforms a Thought can be echoed to."
   @spec platforms() :: [String.t()]
   def platforms, do: @platforms
+
+  @doc "A platform's name as people write it: `\"bluesky\"` is Bluesky."
+  @spec platform_name(String.t()) :: String.t()
+  def platform_name(platform), do: Map.get(@platform_names, platform, platform)
 
   @doc """
   The number the next Thought gets. Deleted Thoughts keep their numbers,

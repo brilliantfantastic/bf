@@ -72,7 +72,7 @@ defmodule BrilliantFantastic.ThoughtsTest do
       thought_fixture(%{
         echoes: [
           %{
-            platform: "Bluesky",
+            platform: "bluesky",
             state: :published,
             url: "https://bsky.app/profile/bf.lol/post/x"
           },
@@ -80,6 +80,6 @@ defmodule BrilliantFantastic.ThoughtsTest do
         ]
       })
 
-    assert [%{platform: "Bluesky"}] = Thoughts.get_by_number(thought.number).echoes
+    assert [%{platform: "bluesky"}] = Thoughts.get_by_number(thought.number).echoes
   end
 end
