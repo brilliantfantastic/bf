@@ -8,6 +8,12 @@ defmodule BrilliantFantastic.Thoughts.Text.Bluesky do
   alias BrilliantFantastic.Thoughts.Text
 
   @limit 300
+  @link ~r{https?://[^\s]+}u
+  @trailing_punctuation ~r/[.,;:!?)\]}"'”’]+$/u
+  # A handle is a domain name, after a space, an opening bracket or the start.
+  @mention ~r/(?<=^|[\s(])@([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z][a-z0-9-]*[a-z0-9])/iu
+  @hashtag ~r/(?<=^|\s)[#＃](\S+)/u
+  @tag_limit 64
   # A sentence ends with . ! ? or …, maybe followed by closing quotes or
   # brackets, then a space. A blank line ends one too.
   @sentence_end ~r/[.!?…]["'”’)\]]*(?=\s)|\n[ \t]*\n/u
@@ -30,6 +36,57 @@ defmodule BrilliantFantastic.Thoughts.Text.Bluesky do
     |> Text.sections()
     |> Enum.flat_map(&split_section/1)
   end
+
+  @doc """
+  The links, mentions and hashtags in a post, as Bluesky facets: each
+  marks a span of the text by UTF-8 byte offsets, since Bluesky doesn't
+  find them itself.
+
+  `resolve_handle` turns a handle into its DID, or `nil` when there's no
+  such account; a mention that doesn't resolve stays plain text. A hashtag
+  that's only digits, or longer than 64 graphemes, isn't one.
+  """
+  @spec facets(String.t(), (String.t() -> String.t() | nil)) :: [map()]
+  def facets(text, resolve_handle) do
+    (links(text) ++ mentions(text, resolve_handle) ++ hashtags(text))
+    |> Enum.sort_by(& &1["index"]["byteStart"])
+  end
+
+  defp links(text) do
+    for [{start, length}] <- Regex.scan(@link, text, return: :index) do
+      url = Regex.replace(@trailing_punctuation, binary_part(text, start, length), "")
+      facet(start, byte_size(url), %{"$type" => "app.bsky.richtext.facet#link", "uri" => url})
+    end
+  end
+
+  defp mentions(text, resolve_handle) do
+    for [{start, length}, {handle_start, handle_length}] <-
+          Regex.scan(@mention, text, return: :index),
+        did = resolve_handle.(binary_part(text, handle_start, handle_length)),
+        did != nil do
+      facet(start, length, %{"$type" => "app.bsky.richtext.facet#mention", "did" => did})
+    end
+  end
+
+  defp hashtags(text) do
+    for [{start, _length}, {tag_start, tag_length}] <- Regex.scan(@hashtag, text, return: :index),
+        tag = text |> binary_part(tag_start, tag_length) |> String.replace(~r/\p{P}+$/u, ""),
+        tag?(tag) do
+      facet(start, tag_start - start + byte_size(tag), %{
+        "$type" => "app.bsky.richtext.facet#tag",
+        "tag" => tag
+      })
+    end
+  end
+
+  defp tag?(tag),
+    do: tag != "" and not String.match?(tag, ~r/^\d+$/) and String.length(tag) <= @tag_limit
+
+  defp facet(start, length, feature),
+    do: %{
+      "index" => %{"byteStart" => start, "byteEnd" => start + length},
+      "features" => [feature]
+    }
 
   defp split_section(section) do
     section = String.trim(section)

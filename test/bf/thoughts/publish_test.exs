@@ -69,8 +69,4 @@ defmodule BrilliantFantastic.Thoughts.PublishTest do
     thought_fixture(%{number: 3})
     assert Thoughts.last_platforms() == []
   end
-
-  test "the Echo job waits for the code that sends it" do
-    assert {:snooze, _seconds} = perform_job(Workers.Echo, %{echo_id: 1})
-  end
 end

@@ -67,6 +67,11 @@ config :bf, :bluesky_req_options,
   plug: {Req.Test, BrilliantFantastic.Connections.Bluesky},
   retry: false
 
+# Stub downloads from the media bucket (see BrilliantFantastic.Media)
+config :bf, :media_req_options,
+  plug: {Req.Test, BrilliantFantastic.Media},
+  retry: false
+
 config :bf, :linkedin_req_options,
   plug: {Req.Test, BrilliantFantastic.Connections.LinkedIn},
   retry: false

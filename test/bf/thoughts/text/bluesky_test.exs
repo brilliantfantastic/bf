@@ -53,4 +53,50 @@ defmodule BrilliantFantastic.Thoughts.Text.BlueskyTest do
       assert Bluesky.thread(text, nil) == [text]
     end
   end
+
+  describe "facets/2" do
+    defp resolve("friend.example"), do: "did:plc:friend"
+    defp resolve(_handle), do: nil
+
+    defp spans(text) do
+      for facet <- Bluesky.facets(text, &resolve/1) do
+        %{"byteStart" => start, "byteEnd" => stop} = facet["index"]
+        [feature] = facet["features"]
+        {binary_part(text, start, stop - start), feature}
+      end
+    end
+
+    test "marks links, by UTF-8 byte offsets, leaving out punctuation that ends a sentence" do
+      assert spans("Café 🎉 see https://bf.lol/blog/x.") == [
+               {"https://bf.lol/blog/x",
+                %{"$type" => "app.bsky.richtext.facet#link", "uri" => "https://bf.lol/blog/x"}}
+             ]
+    end
+
+    test "marks a mention that resolves, with its DID, and leaves one that doesn't" do
+      assert spans("Thanks @friend.example and @nobody.example!") == [
+               {"@friend.example",
+                %{"$type" => "app.bsky.richtext.facet#mention", "did" => "did:plc:friend"}}
+             ]
+    end
+
+    test "doesn't take an email address for a mention" do
+      assert spans("Write to me@friend.example") == []
+    end
+
+    test "marks hashtags without their trailing punctuation" do
+      assert spans("#elixir, and (#phoenix) #2026 #c3po.") == [
+               {"#elixir", %{"$type" => "app.bsky.richtext.facet#tag", "tag" => "elixir"}},
+               {"#c3po", %{"$type" => "app.bsky.richtext.facet#tag", "tag" => "c3po"}}
+             ]
+    end
+
+    test "skips a hashtag longer than 64 graphemes" do
+      assert spans("#" <> String.duplicate("a", 65)) == []
+    end
+
+    test "is empty for plain text" do
+      assert Bluesky.facets("Just words.", &resolve/1) == []
+    end
+  end
 end

@@ -1,0 +1,116 @@
+defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread do
+  @moduledoc """
+  A Thought's posts as Bluesky records, ready for one `applyWrites` call.
+
+  Each post gets its key and its CID before anything is sent, so every
+  reply can name the posts above it and a retry can send the very same
+  request. Posts are a millisecond apart, so Bluesky orders them.
+  """
+
+  alias BrilliantFantastic.Connections.Bluesky.{Cid, Tid}
+  alias BrilliantFantastic.Thoughts.Text
+
+  @collection "app.bsky.feed.post"
+
+  @doc "The collection posts are written to."
+  @spec collection() :: String.t()
+  def collection, do: @collection
+
+  @doc """
+  The thread's parts, one map per post with its `:key`, `:uri`, `:url`,
+  `:cid` and `:record`.
+
+  Options:
+
+    * `:did` and `:handle`: the account's (required)
+    * `:resolve_handle`: a handle's DID, or `nil`, for mentions (required)
+    * `:embed`: the last post's embed, such as a link card
+    * `:time`: when the first post was written (default now)
+  """
+  @spec build([String.t()], keyword()) :: [map()]
+  def build(texts, opts) do
+    did = Keyword.fetch!(opts, :did)
+    handle = Keyword.fetch!(opts, :handle)
+    resolve_handle = Keyword.fetch!(opts, :resolve_handle)
+    embed = Keyword.get(opts, :embed)
+    time = Keyword.get_lazy(opts, :time, &DateTime.utc_now/0)
+
+    # A Thought that's only a link card still makes one post.
+    texts = if texts == [], do: [""], else: texts
+    last = length(texts) - 1
+    keys = Tid.generate(length(texts), time)
+
+    texts
+    |> Enum.zip(keys)
+    |> Enum.with_index()
+    |> Enum.reduce([], fn {{text, key}, index}, parts ->
+      record =
+        %{
+          "$type" => @collection,
+          "text" => text,
+          "createdAt" => created_at(time, index),
+          "langs" => ["en"]
+        }
+        |> put_unless_empty("facets", Text.Bluesky.facets(text, resolve_handle))
+        |> put_unless_empty("reply", reply(parts))
+        |> put_unless_empty("embed", if(index == last, do: embed))
+
+      part = %{
+        key: key,
+        uri: "at://#{did}/#{@collection}/#{key}",
+        url: "https://bsky.app/profile/#{handle}/post/#{key}",
+        cid: Cid.of(record),
+        record: record
+      }
+
+      parts ++ [part]
+    end)
+  end
+
+  @doc "The `applyWrites` creates for the parts."
+  @spec writes([map()]) :: [map()]
+  def writes(parts) do
+    for part <- parts do
+      %{
+        "$type" => "com.atproto.repo.applyWrites#create",
+        "collection" => @collection,
+        "rkey" => part.key,
+        "value" => part.record
+      }
+    end
+  end
+
+  @doc """
+  A link card as an external embed. `thumb` is its uploaded image's blob,
+  if it has one.
+  """
+  @spec external_embed(map(), map() | nil) :: map()
+  def external_embed(card, thumb) do
+    external =
+      %{"uri" => card.url, "title" => card.title || "", "description" => card.description || ""}
+      |> put_unless_empty("thumb", thumb)
+
+    %{"$type" => "app.bsky.embed.external", "external" => external}
+  end
+
+  # The first post is the root; the one just above is the parent.
+  defp reply([]), do: nil
+
+  defp reply([root | _] = parts) do
+    parent = List.last(parts)
+    %{"root" => ref(root), "parent" => ref(parent)}
+  end
+
+  defp ref(part), do: %{"uri" => part.uri, "cid" => part.cid}
+
+  # Always with milliseconds, as 2026-12-27T20:00:00.000Z.
+  defp created_at(time, index) do
+    time = DateTime.add(time, index, :millisecond)
+    {microsecond, _precision} = time.microsecond
+
+    DateTime.to_iso8601(%{time | microsecond: {div(microsecond, 1000) * 1000, 3}})
+  end
+
+  defp put_unless_empty(map, _key, value) when value in [nil, []], do: map
+  defp put_unless_empty(map, key, value), do: Map.put(map, key, value)
+end
