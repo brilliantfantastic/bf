@@ -173,12 +173,12 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   defp put_previews(socket) do
     %{body: body, card: card} = socket.assigns
     card_url = card && card.url
-    linkedin = Text.single_post(body, card_url)
+    linkedin = Text.LinkedIn.post(body, card_url)
 
-    linkedin_over? = String.length(linkedin) > Text.linkedin_limit()
+    linkedin_over? = String.length(linkedin) > Text.LinkedIn.limit()
 
     assign(socket,
-      thread: Text.bluesky_thread(body, card_url),
+      thread: Text.Bluesky.thread(body, card_url),
       linkedin: linkedin,
       linkedin_over?: linkedin_over?,
       # Something to say, and short enough for every platform switched on.
@@ -274,7 +274,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
             >
               <p class="whitespace-pre-wrap"><.linked_text text={post} /></p>
               <span class="mt-1 block text-right text-xs text-base-content/50">
-                {String.length(post)}/{Text.bluesky_limit()}
+                {String.length(post)}/{Text.Bluesky.limit()}
               </span>
             </li>
           </ol>
@@ -362,9 +362,9 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   end
 
   defp note("linkedin", linkedin),
-    do: "#{format_count(String.length(linkedin))}/#{format_count(Text.linkedin_limit())}"
+    do: "#{format_count(String.length(linkedin))}/#{format_count(Text.LinkedIn.limit())}"
 
-  defp note("bluesky", _linkedin), do: "Split at #{Text.bluesky_limit()} characters"
+  defp note("bluesky", _linkedin), do: "Split at #{Text.Bluesky.limit()} characters"
 
   defp format_count(n) when n >= 1000,
     do: "#{div(n, 1000)},#{n |> rem(1000) |> Integer.to_string() |> String.pad_leading(3, "0")}"
