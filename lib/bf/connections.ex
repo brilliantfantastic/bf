@@ -9,6 +9,8 @@ defmodule BrilliantFantastic.Connections do
   """
   import Ecto.Query, warn: false
 
+  require Logger
+
   alias BrilliantFantastic.Connections.{Bluesky, Connection, LinkedIn}
   alias BrilliantFantastic.Repo
 
@@ -54,14 +56,31 @@ defmodule BrilliantFantastic.Connections do
 
   @doc """
   Forgets a platform's connection, so Echoes stop going there until Jamie
-  connects again. The tokens are only deleted here, not revoked on the
-  platform.
+  connects again.
+
+  The Bluesky session is ended on Bluesky first. LinkedIn offers apps no way
+  to revoke a token; it lapses when it expires, or Jamie can remove the app
+  in LinkedIn's settings. The connection is deleted either way: a failed
+  revoke is logged, not a reason to keep the connection.
   """
   @spec disconnect(:bluesky | :linkedin) :: :ok
   def disconnect(platform) do
-    Connection |> where(platform: ^platform) |> Repo.delete_all()
+    with %Connection{} = connection <- get_connection(platform) do
+      revoke(connection)
+      Repo.delete!(connection)
+    end
+
     :ok
   end
+
+  defp revoke(%Connection{platform: :bluesky, credentials: %{} = credentials}) do
+    case Bluesky.delete_session(credentials["service"], credentials["refresh_jwt"]) do
+      :ok -> :ok
+      {:error, reason} -> Logger.warning("Couldn't end the Bluesky session: #{inspect(reason)}")
+    end
+  end
+
+  defp revoke(_connection), do: :ok
 
   ## Bluesky
 

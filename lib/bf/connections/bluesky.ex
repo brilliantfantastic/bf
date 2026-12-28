@@ -39,6 +39,22 @@ defmodule BrilliantFantastic.Connections.Bluesky do
   end
 
   @doc """
+  Ends a session, so its refresh token stops working. Signed with the
+  refresh token, as Bluesky requires.
+  """
+  @spec delete_session(String.t(), String.t()) :: :ok | {:error, term()}
+  def delete_session(service, refresh_jwt) do
+    case req(service)
+         |> Req.post(url: "/xrpc/com.atproto.server.deleteSession", auth: {:bearer, refresh_jwt}) do
+      {:ok, %Req.Response{status: 200}} -> :ok
+      # Already expired or ended: nothing left to revoke.
+      {:ok, %Req.Response{status: status}} when status in [400, 401] -> :ok
+      {:ok, %Req.Response{status: status, body: body}} -> {:error, {:http, status, body}}
+      {:error, exception} -> {:error, exception}
+    end
+  end
+
+  @doc """
   When an access or refresh token expires, read from its `exp` claim.
   Returns `nil` if the token can't be read.
   """

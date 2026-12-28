@@ -216,5 +216,35 @@ defmodule BrilliantFantastic.ConnectionsTest do
       assert Connections.get_connection(:linkedin) == nil
       assert Connections.get_connection(:bluesky)
     end
+
+    test "ends the Bluesky session with its refresh token" do
+      bluesky_connection_fixture(%{"refresh_jwt" => "refresh-token"})
+
+      Req.Test.expect(Bluesky, fn conn ->
+        assert conn.method == "POST"
+        assert conn.host == "pds.example.com"
+        assert conn.request_path == "/xrpc/com.atproto.server.deleteSession"
+        assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer refresh-token"]
+        Plug.Conn.send_resp(conn, 200, "")
+      end)
+
+      assert Connections.disconnect(:bluesky) == :ok
+      assert Connections.get_connection(:bluesky) == nil
+    end
+
+    test "still disconnects when Bluesky can't be reached" do
+      bluesky_connection_fixture()
+      Req.Test.stub(Bluesky, &Req.Test.transport_error(&1, :timeout))
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn -> assert Connections.disconnect(:bluesky) == :ok end)
+
+      assert log =~ "Couldn't end the Bluesky session"
+      assert Connections.get_connection(:bluesky) == nil
+    end
+
+    test "does nothing when there's no connection" do
+      assert Connections.disconnect(:bluesky) == :ok
+    end
   end
 end
