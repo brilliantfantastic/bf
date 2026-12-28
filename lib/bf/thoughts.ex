@@ -1,6 +1,6 @@
 defmodule BrilliantFantastic.Thoughts do
   @moduledoc """
-  Thoughts: short messages by Jamie whose copy of record lives on the site.
+  Thoughts: short messages by an admin whose copy of record lives on the site.
 
   They're stored in Postgres. The pages are only routed where
   `config :bf, :thoughts_enabled` is true. The reading functions are for

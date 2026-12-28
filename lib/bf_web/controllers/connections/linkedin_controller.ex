@@ -43,7 +43,7 @@ defmodule BrilliantFantasticWeb.Connections.LinkedInController do
     end
   end
 
-  # Jamie cancelled, or LinkedIn refused, on its own page.
+  # The admin cancelled, or LinkedIn refused, on its own page.
   def create(conn, params) do
     message = params["error_description"] || "LinkedIn didn't connect."
 

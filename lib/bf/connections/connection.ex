@@ -3,8 +3,8 @@ defmodule BrilliantFantastic.Connections.Connection do
   The site's sign-in to one platform, used to send Echoes there. There is
   at most one per platform.
 
-  `credentials` holds the tokens, encrypted. `expires_at` is when Jamie has
-  to reconnect; only LinkedIn's tokens expire that way, since the Bluesky
+  `credentials` holds the tokens, encrypted. `expires_at` is when an admin
+  has to reconnect; only LinkedIn's tokens expire that way, since the Bluesky
   session can always be renewed with the app password.
   """
   use Ecto.Schema

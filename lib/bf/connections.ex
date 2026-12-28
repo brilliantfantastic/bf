@@ -31,7 +31,7 @@ defmodule BrilliantFantastic.Connections do
     do: present?(linkedin_config()[:client_id]) and present?(linkedin_config()[:client_secret])
 
   @doc """
-  Whether the connection needs Jamie to connect again: there is none, its
+  Whether the connection needs an admin to connect again: there is none, its
   tokens can't be read, or they have expired.
   """
   @spec reconnect_needed?(Connection.t() | nil, DateTime.t()) :: boolean()
@@ -55,11 +55,11 @@ defmodule BrilliantFantastic.Connections do
     do: Date.diff(DateTime.to_date(expires_at), DateTime.to_date(now))
 
   @doc """
-  Forgets a platform's connection, so Echoes stop going there until Jamie
+  Forgets a platform's connection, so Echoes stop going there until an admin
   connects again.
 
   The Bluesky session is ended on Bluesky first. LinkedIn offers apps no way
-  to revoke a token; it lapses when it expires, or Jamie can remove the app
+  to revoke a token; it lapses when it expires, or an admin can remove the app
   in LinkedIn's settings. The connection is deleted either way: a failed
   revoke is logged, not a reason to keep the connection.
   """

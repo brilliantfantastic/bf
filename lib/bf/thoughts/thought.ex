@@ -1,6 +1,6 @@
 defmodule BrilliantFantastic.Thoughts.Thought do
   @moduledoc """
-  A short message by Jamie whose copy of record lives on the site.
+  A short message by an admin whose copy of record lives on the site.
 
   `number` is its permanent address, `/thoughts/<number>`. `follows` is the
   Thought this one follows up on, if any. Its photos, video, link preview
