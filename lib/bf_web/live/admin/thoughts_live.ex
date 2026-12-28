@@ -2,7 +2,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   @moduledoc """
   The admin home for Thoughts: every Thought with its Echoes' states, kept
   up to date as their jobs run, and a link to the composer. Clicking a
-  Thought opens its page on the site. Requires sign-in.
+  Thought opens its page on the site in a new tab. Older Thoughts load a
+  page at a time as the list scrolls. Requires sign-in.
 
   A `failed` Echo can be retried. An `uncertain` one may or may not have
   posted, so an admin checks the platform and either pastes the address of
@@ -13,18 +14,20 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   alias BrilliantFantastic.Thoughts
   alias BrilliantFantastic.Thoughts.Echo
 
+  @page_size 25
+
   @impl true
   def mount(_params, _session, socket) do
     if connected?(socket), do: Thoughts.subscribe_echoes()
 
-    thoughts = Thoughts.list_with_echoes()
+    socket =
+      socket
+      |> assign(page_title: "admin · thoughts", posting: nil)
+      |> assign(newest: nil, oldest: nil, more?: false)
+      |> stream(:thoughts, [])
+      |> load_page()
 
-    {:ok,
-     socket
-     |> assign(:page_title, "admin · thoughts")
-     |> assign(:thoughts_empty?, thoughts == [])
-     |> assign(:posting, nil)
-     |> stream(:thoughts, thoughts)}
+    {:ok, assign(socket, :thoughts_empty?, is_nil(socket.assigns.newest))}
   end
 
   @impl true
@@ -33,6 +36,12 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   end
 
   @impl true
+  def handle_event("load_more", _params, socket) do
+    if socket.assigns.more?,
+      do: {:noreply, load_page(socket)},
+      else: {:noreply, socket}
+  end
+
   def handle_event("retry", %{"id" => id}, socket) do
     echo = Thoughts.get_echo!(id)
 
@@ -109,14 +118,55 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
     end
   end
 
+  # Streams the next page of older Thoughts. `newest` and `oldest` are the
+  # numbers of the first and last Thoughts loaded so far.
+  defp load_page(socket) do
+    %{newest: newest, oldest: oldest} = socket.assigns
+    opts = if oldest, do: [before: oldest], else: []
+
+    {page, rest} =
+      opts
+      |> Keyword.put(:limit, @page_size + 1)
+      |> Thoughts.list_with_echoes()
+      |> Enum.split(@page_size)
+
+    case page do
+      [] ->
+        assign(socket, :more?, false)
+
+      [first | _] ->
+        socket
+        |> assign(newest: newest || first.number, oldest: List.last(page).number)
+        |> assign(:more?, rest != [])
+        |> stream(:thoughts, page)
+    end
+  end
+
   # Re-streams the Thought, so its Echoes show their latest state and
-  # whether one has the "It posted" form open.
-  # A Thought that's gone is left alone.
+  # whether one has the "It posted" form open. A Thought newer than any
+  # loaded goes on top; one on a page not loaded yet, or one that's gone,
+  # is left alone.
   defp refresh_thought(socket, thought_id) do
+    %{newest: newest, oldest: oldest} = socket.assigns
+
     case Thoughts.get_with_echoes(thought_id) do
-      nil -> socket
-      %{deleted_at: nil} = thought -> stream_insert(socket, :thoughts, thought)
-      thought -> stream_delete(socket, :thoughts, thought)
+      nil ->
+        socket
+
+      %{deleted_at: deleted_at} = thought when not is_nil(deleted_at) ->
+        stream_delete(socket, :thoughts, thought)
+
+      thought when is_nil(newest) or thought.number > newest ->
+        socket
+        |> assign(newest: thought.number, oldest: oldest || thought.number)
+        |> assign(:thoughts_empty?, false)
+        |> stream_insert(:thoughts, thought, at: 0)
+
+      thought when thought.number < oldest ->
+        socket
+
+      thought ->
+        stream_insert(socket, :thoughts, thought)
     end
   end
 
@@ -149,6 +199,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
         :if={!@thoughts_empty?}
         id="thoughts"
         phx-update="stream"
+        phx-viewport-bottom={@more? && "load_more"}
         class="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300"
       >
         <li
@@ -159,14 +210,16 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
           <div class="flex items-baseline gap-3">
             <span class="font-mono text-sm text-base-content/50">#{thought.number}</span>
             <%!-- Stretched over the whole row; the Echoes' controls sit above it. --%>
-            <.link
+            <a
               id={"#{dom_id}-link"}
-              navigate={~p"/thoughts/#{thought.number}"}
+              href={~p"/thoughts/#{thought.number}"}
+              target="_blank"
+              rel="noopener"
               class="line-clamp-2 min-w-0 flex-1 whitespace-pre-line after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-box focus-visible:after:ring-2 focus-visible:after:ring-primary"
               data-role="body"
             >
               {thought.body}
-            </.link>
+            </a>
             <time
               datetime={DateTime.to_iso8601(thought.published_at)}
               class="shrink-0 text-sm text-base-content/50"
@@ -184,6 +237,19 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
           </ul>
         </li>
       </ol>
+
+      <%!-- Scrolling to the bottom loads more; the button is there for keyboards. --%>
+      <div :if={@more?} class="mt-4 flex justify-center">
+        <button
+          id="load-more"
+          type="button"
+          phx-click="load_more"
+          phx-disable-with="Loading…"
+          class="btn btn-sm btn-ghost"
+        >
+          Show older Thoughts
+        </button>
+      </div>
     </Layouts.app>
     """
   end

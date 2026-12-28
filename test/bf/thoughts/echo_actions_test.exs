@@ -41,6 +41,17 @@ defmodule BrilliantFantastic.Thoughts.EchoActionsTest do
       assert_receive {:echo_changed, %Echo{id: id, state: :pending}} when id == echo.id
     end
 
+    test "keeps the posts saved for a Bluesky thread" do
+      echo =
+        echo_fixture(%{
+          platform: "bluesky",
+          state: :failed,
+          parts: [%{key: "3abc", record: %{"text" => "Hello."}}]
+        })
+
+      assert {:ok, %Echo{parts: [%{key: "3abc"}]}} = Thoughts.retry_echo(echo)
+    end
+
     test "queues again after an earlier job was discarded" do
       echo = echo_fixture(%{state: :failed})
       {:ok, job} = Oban.insert(Workers.Echo.new_for(echo.id))
@@ -59,10 +70,16 @@ defmodule BrilliantFantastic.Thoughts.EchoActionsTest do
   end
 
   describe "send_echo_again/1" do
-    test "makes an uncertain Echo pending and queues a job" do
-      echo = echo_fixture(%{state: :uncertain, last_error: "LinkedIn took too long"})
+    test "makes an uncertain Echo pending, without its saved post, and queues a job" do
+      echo =
+        echo_fixture(%{
+          state: :uncertain,
+          last_error: "LinkedIn took too long",
+          parts: [%{record: %{"commentary" => "Hello."}}]
+        })
 
-      assert {:ok, %Echo{state: :pending}} = Thoughts.send_echo_again(echo)
+      assert {:ok, %Echo{state: :pending, parts: []}} = Thoughts.send_echo_again(echo)
+      assert Repo.reload!(echo).parts == []
       assert_enqueued(worker: Workers.Echo, args: %{echo_id: echo.id})
     end
 

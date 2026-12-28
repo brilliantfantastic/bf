@@ -47,7 +47,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLiveTest do
 
       assert has_element?(
                lv,
-               ~s|#thoughts-#{thought.id}-link[href="/thoughts/#{thought.number}"]|
+               ~s|#thoughts-#{thought.id}-link[href="/thoughts/#{thought.number}"][target=_blank]|
              )
 
       assert has_element?(lv, ~s|#echo-#{bluesky.id}[data-state=published]|)
@@ -134,6 +134,59 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLiveTest do
 
       assert has_element?(lv, ~s|#echo-#{echo.id}[data-state=published]|)
       assert has_element?(lv, "#echo-#{echo.id}-link")
+    end
+  end
+
+  describe "paging" do
+    setup :register_and_log_in_user
+
+    setup do
+      thoughts = for number <- 1..30, do: thought_fixture(%{number: number})
+      %{thoughts: Map.new(thoughts, &{&1.number, &1})}
+    end
+
+    test "shows the newest 25, and the rest as the list scrolls", %{conn: conn, thoughts: t} do
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+
+      assert has_element?(lv, "#thoughts-#{t[30].id}")
+      assert has_element?(lv, "#thoughts-#{t[6].id}")
+      refute has_element?(lv, "#thoughts-#{t[5].id}")
+      assert has_element?(lv, "#thoughts[phx-viewport-bottom=load_more]")
+
+      lv |> element("#thoughts") |> render_hook("load_more", %{})
+
+      assert has_element?(lv, "#thoughts-#{t[1].id}")
+      refute has_element?(lv, "#load-more")
+      refute has_element?(lv, "#thoughts[phx-viewport-bottom]")
+    end
+
+    test "Show older Thoughts loads the next page", %{conn: conn, thoughts: t} do
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+
+      lv |> element("#load-more") |> render_click()
+
+      assert has_element?(lv, "#thoughts-#{t[1].id}")
+    end
+
+    test "an Echo change on a page not loaded yet doesn't add its Thought", %{
+      conn: conn,
+      thoughts: t
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+
+      send(lv.pid, {:echo_changed, %Echo{thought_id: t[1].id}})
+
+      refute has_element?(lv, "#thoughts-#{t[1].id}")
+    end
+
+    test "a new Thought's Echo change puts it on top", %{conn: conn} do
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+      new = thought_fixture(%{number: 31, echoes: [%{platform: "bluesky"}]})
+      [echo] = echoes(new)
+
+      Thoughts.broadcast_echo(echo)
+
+      assert has_element?(lv, "#thoughts > li:first-child#thoughts-#{new.id}")
     end
   end
 
