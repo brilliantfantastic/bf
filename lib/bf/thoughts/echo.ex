@@ -58,6 +58,54 @@ defmodule BrilliantFantastic.Thoughts.Echo do
     |> check_constraint(:state, name: :state_is_known)
   end
 
+  @doc """
+  Marks an `uncertain` Echo `published` from the address of the post an
+  admin found on the platform. The address must be on the platform's own
+  site. A LinkedIn address that names its post's URN also sets
+  `platform_id`, which deleting the post later needs.
+  """
+  def posted_changeset(echo, attrs) do
+    echo
+    |> cast(attrs, [:url])
+    |> update_change(:url, &String.trim/1)
+    |> validate_required([:url], message: "paste the post's address")
+    |> validate_change(:url, fn :url, url ->
+      if on_platform?(url, echo.platform),
+        do: [],
+        else: [url: "isn't a #{platform_site(echo.platform)} address"]
+    end)
+    |> put_platform_id()
+    |> put_change(:state, :published)
+    |> put_change(:last_error, nil)
+  end
+
+  @platform_sites %{"bluesky" => "bsky.app", "linkedin" => "linkedin.com"}
+
+  defp platform_site(platform), do: Map.get(@platform_sites, platform, platform)
+
+  defp on_platform?(url, platform) do
+    site = platform_site(platform)
+
+    case URI.parse(url) do
+      %URI{scheme: "https", host: host} when is_binary(host) ->
+        host == site or String.ends_with?(host, "." <> site)
+
+      _other ->
+        false
+    end
+  end
+
+  defp put_platform_id(%{valid?: true} = changeset) do
+    url = URI.decode(get_change(changeset, :url))
+
+    case Regex.run(~r/urn:li:(?:share|ugcPost):\d+/, url) do
+      [urn] -> put_change(changeset, :platform_id, urn)
+      nil -> changeset
+    end
+  end
+
+  defp put_platform_id(changeset), do: changeset
+
   defp validate_url_when_published(changeset) do
     if get_field(changeset, :state) == :published,
       do: validate_required(changeset, [:url]),
