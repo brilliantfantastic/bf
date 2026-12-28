@@ -3,12 +3,12 @@ defmodule BrilliantFantastic.ConnectionsTest do
 
   import BrilliantFantastic.ConnectionsFixtures
 
-  alias BrilliantFantastic.Connections
-  alias BrilliantFantastic.Connections.{Bluesky, LinkedIn}
+  alias BrilliantFantastic.{AtProto, Connections}
+  alias BrilliantFantastic.Connections.LinkedIn
 
   describe "connect_bluesky/0" do
     test "signs in with the handle and app password and saves the session" do
-      Req.Test.stub(Bluesky, fn conn ->
+      Req.Test.stub(AtProto, fn conn ->
         assert conn.host == "bsky.social"
         assert conn.request_path == "/xrpc/com.atproto.server.createSession"
         {:ok, body, conn} = Plug.Conn.read_body(conn)
@@ -34,7 +34,7 @@ defmodule BrilliantFantastic.ConnectionsTest do
 
     test "replaces an existing session" do
       old = bluesky_connection_fixture(%{"access_jwt" => "old"})
-      Req.Test.stub(Bluesky, &Req.Test.json(&1, bluesky_session_body()))
+      Req.Test.stub(AtProto, &Req.Test.json(&1, bluesky_session_body()))
 
       assert {:ok, connection} = Connections.connect_bluesky()
       assert connection.id == old.id
@@ -42,7 +42,7 @@ defmodule BrilliantFantastic.ConnectionsTest do
     end
 
     test "reports a refused app password" do
-      Req.Test.stub(Bluesky, fn conn ->
+      Req.Test.stub(AtProto, fn conn ->
         conn
         |> Plug.Conn.put_status(401)
         |> Req.Test.json(%{"error" => "AuthenticationRequired"})
@@ -56,7 +56,7 @@ defmodule BrilliantFantastic.ConnectionsTest do
   describe "bluesky_session/1" do
     test "uses the saved session while its access token is fresh" do
       connection = bluesky_connection_fixture()
-      Req.Test.stub(Bluesky, fn _conn -> flunk("no request expected") end)
+      Req.Test.stub(AtProto, fn _conn -> flunk("no request expected") end)
 
       assert {:ok, %{id: id}} = Connections.bluesky_session()
       assert id == connection.id
@@ -68,7 +68,7 @@ defmodule BrilliantFantastic.ConnectionsTest do
         "refresh_jwt" => "refresh-token"
       })
 
-      Req.Test.stub(Bluesky, fn conn ->
+      Req.Test.stub(AtProto, fn conn ->
         assert conn.host == "pds.example.com"
         assert conn.request_path == "/xrpc/com.atproto.server.refreshSession"
         assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer refresh-token"]
@@ -82,7 +82,7 @@ defmodule BrilliantFantastic.ConnectionsTest do
     test "signs in again when the refresh token stops working" do
       bluesky_connection_fixture(%{"access_jwt" => "unreadable"})
 
-      Req.Test.expect(Bluesky, 2, fn conn ->
+      Req.Test.expect(AtProto, 2, fn conn ->
         case conn.request_path do
           "/xrpc/com.atproto.server.refreshSession" ->
             conn
@@ -99,7 +99,7 @@ defmodule BrilliantFantastic.ConnectionsTest do
     end
 
     test "needs a reconnect when the app password is refused too" do
-      Req.Test.stub(Bluesky, fn conn ->
+      Req.Test.stub(AtProto, fn conn ->
         conn
         |> Plug.Conn.put_status(401)
         |> Req.Test.json(%{"error" => "AuthenticationRequired"})
@@ -110,7 +110,7 @@ defmodule BrilliantFantastic.ConnectionsTest do
 
     test "passes on an outage without asking for a reconnect" do
       bluesky_connection_fixture(%{"access_jwt" => "unreadable"})
-      Req.Test.stub(Bluesky, &Req.Test.transport_error(&1, :timeout))
+      Req.Test.stub(AtProto, &Req.Test.transport_error(&1, :timeout))
 
       assert {:error, %Req.TransportError{reason: :timeout}} = Connections.bluesky_session()
     end
@@ -220,7 +220,7 @@ defmodule BrilliantFantastic.ConnectionsTest do
     test "ends the Bluesky session with its refresh token" do
       bluesky_connection_fixture(%{"refresh_jwt" => "refresh-token"})
 
-      Req.Test.expect(Bluesky, fn conn ->
+      Req.Test.expect(AtProto, fn conn ->
         assert conn.method == "POST"
         assert conn.host == "pds.example.com"
         assert conn.request_path == "/xrpc/com.atproto.server.deleteSession"
@@ -234,7 +234,7 @@ defmodule BrilliantFantastic.ConnectionsTest do
 
     test "still disconnects when Bluesky can't be reached" do
       bluesky_connection_fixture()
-      Req.Test.stub(Bluesky, &Req.Test.transport_error(&1, :timeout))
+      Req.Test.stub(AtProto, &Req.Test.transport_error(&1, :timeout))
 
       log =
         ExUnit.CaptureLog.capture_log(fn -> assert Connections.disconnect(:bluesky) == :ok end)

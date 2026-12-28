@@ -1,7 +1,7 @@
 defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.ThreadTest do
   use ExUnit.Case, async: true
 
-  alias BrilliantFantastic.Connections.Bluesky.Cid
+  alias BrilliantFantastic.AtProto.ContentId
   alias BrilliantFantastic.Thoughts.LinkCard
   alias BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread
 
@@ -41,7 +41,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.ThreadTest do
     assert Enum.sort(Enum.map(parts, & &1.key)) == Enum.map(parts, & &1.key)
 
     for part <- parts do
-      assert part.cid == Cid.of(part.record)
+      assert part.cid == ContentId.of(part.record)
       assert part.record["$type"] == "app.bsky.feed.post"
       assert part.record["langs"] == ["en"]
     end

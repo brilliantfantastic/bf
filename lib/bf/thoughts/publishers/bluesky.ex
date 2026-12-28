@@ -17,8 +17,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
   """
   @behaviour BrilliantFantastic.Thoughts.Publisher
 
-  alias BrilliantFantastic.{Connections, Media, Repo}
-  alias BrilliantFantastic.Connections.Bluesky, as: API
+  alias BrilliantFantastic.{AtProto, Connections, Media, Repo}
   alias BrilliantFantastic.Thoughts.{Echo, Text}
   alias BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread
 
@@ -82,7 +81,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
   # A mention of an account that doesn't exist stays plain text, but a
   # lookup that fails is tried again rather than losing the mention.
   defp resolve_handle!(service, handle) do
-    case API.resolve_handle(service, handle) do
+    case AtProto.resolve_handle(service, handle) do
       {:ok, did} -> did
       {:error, :not_found} -> nil
       {:error, reason} -> throw({:resolve_failed, reason})
@@ -111,7 +110,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
   defp upload_blob(bytes, mime_type, connection) do
     %{"service" => service, "access_jwt" => access_jwt} = connection.credentials
 
-    case API.upload_blob(service, access_jwt, bytes, mime_type) do
+    case AtProto.upload_blob(service, access_jwt, bytes, mime_type) do
       {:ok, blob} -> {:ok, blob}
       {:error, reason} -> {:error, "Couldn't upload the card's image: #{describe(reason)}"}
     end
@@ -127,7 +126,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
   defp check_then_send(echo, connection) do
     [first | _] = echo.parts
 
-    case API.get_record(
+    case AtProto.get_record(
            connection.credentials["service"],
            connection.account_id,
            Thread.collection(),
@@ -142,7 +141,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
   defp send_thread(echo, connection, opts) do
     with :ok <- reupload_thumb(echo, connection, opts[:upload_thumb?]),
          {:ok, response} <-
-           API.apply_writes(
+           AtProto.apply_writes(
              connection.credentials["service"],
              connection.credentials["access_jwt"],
              connection.account_id,

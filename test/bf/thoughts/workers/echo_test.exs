@@ -5,8 +5,8 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
   import BrilliantFantastic.ConnectionsFixtures
   import BrilliantFantastic.ThoughtsFixtures
 
-  alias BrilliantFantastic.Connections.Bluesky
-  alias BrilliantFantastic.Connections.Bluesky.Cid
+  alias BrilliantFantastic.AtProto
+  alias BrilliantFantastic.AtProto.ContentId
   alias BrilliantFantastic.Media
   alias BrilliantFantastic.Repo
   alias BrilliantFantastic.Thoughts.{Echo, Workers}
@@ -28,7 +28,7 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
   defp stub_bluesky(answer, routes \\ %{}) do
     test = self()
 
-    Req.Test.stub(Bluesky, fn conn ->
+    Req.Test.stub(AtProto, fn conn ->
       case {conn.request_path, routes[conn.request_path]} do
         {_path, route} when is_function(route) ->
           route.(conn)
@@ -86,8 +86,8 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
       assert echo.platform_id == part1.uri
       assert echo.response["results"]
 
-      assert part2.record["reply"]["root"] == %{"uri" => part1.uri, "cid" => Cid.of(first)}
-      assert part2.cid == Cid.of(second)
+      assert part2.record["reply"]["root"] == %{"uri" => part1.uri, "cid" => ContentId.of(first)}
+      assert part2.cid == ContentId.of(second)
     end
 
     test "turns links, hashtags and mentions that resolve into facets" do
@@ -250,7 +250,7 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
     test "fails at once as \"reconnect needed\" when the credentials no longer work" do
       Repo.delete_all(BrilliantFantastic.Connections.Connection)
 
-      Req.Test.stub(Bluesky, fn conn ->
+      Req.Test.stub(AtProto, fn conn ->
         assert conn.request_path == "/xrpc/com.atproto.server.createSession"
         conn |> Plug.Conn.put_status(401) |> Req.Test.json(%{"error" => "AuthenticationRequired"})
       end)
@@ -274,7 +274,7 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
   end
 
   test "leaves an Echo that's already published alone" do
-    Req.Test.stub(Bluesky, fn _conn -> flunk("no request expected") end)
+    Req.Test.stub(AtProto, fn _conn -> flunk("no request expected") end)
 
     echo =
       thought_fixture(%{

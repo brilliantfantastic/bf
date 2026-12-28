@@ -11,7 +11,8 @@ defmodule BrilliantFantastic.Connections do
 
   require Logger
 
-  alias BrilliantFantastic.Connections.{Bluesky, Connection, LinkedIn}
+  alias BrilliantFantastic.AtProto
+  alias BrilliantFantastic.Connections.{Connection, LinkedIn}
   alias BrilliantFantastic.Repo
 
   # Renew the Bluesky access token when it has less than this left.
@@ -74,7 +75,7 @@ defmodule BrilliantFantastic.Connections do
   end
 
   defp revoke(%Connection{platform: :bluesky, credentials: %{} = credentials}) do
-    case Bluesky.delete_session(credentials["service"], credentials["refresh_jwt"]) do
+    case AtProto.delete_session(credentials["service"], credentials["refresh_jwt"]) do
       :ok -> :ok
       {:error, reason} -> Logger.warning("Couldn't end the Bluesky session: #{inspect(reason)}")
     end
@@ -93,7 +94,7 @@ defmodule BrilliantFantastic.Connections do
 
     if configured?(:bluesky) do
       with {:ok, session} <-
-             Bluesky.create_session(config[:service], config[:handle], config[:app_password]) do
+             AtProto.create_session(config[:service], config[:handle], config[:app_password]) do
         save_bluesky(session)
       end
     else
@@ -123,7 +124,7 @@ defmodule BrilliantFantastic.Connections do
   end
 
   defp refresh_bluesky(credentials) do
-    case Bluesky.refresh_session(credentials["service"], credentials["refresh_jwt"]) do
+    case AtProto.refresh_session(credentials["service"], credentials["refresh_jwt"]) do
       {:ok, session} -> save_bluesky(session)
       {:error, :unauthorized} -> sign_in_again()
       {:error, reason} -> {:error, reason}
@@ -144,7 +145,7 @@ defmodule BrilliantFantastic.Connections do
   end
 
   defp fresh?(jwt, now) when is_binary(jwt) do
-    case Bluesky.expires_at(jwt) do
+    case AtProto.expires_at(jwt) do
       nil -> false
       expires_at -> DateTime.diff(expires_at, now) > @refresh_margin_seconds
     end
@@ -167,7 +168,7 @@ defmodule BrilliantFantastic.Connections do
   """
   @spec resolve_bluesky_handle(String.t()) :: {:ok, String.t() | nil} | {:error, term()}
   def resolve_bluesky_handle(handle) do
-    case Bluesky.resolve_handle(bluesky_config()[:service], handle) do
+    case AtProto.resolve_handle(bluesky_config()[:service], handle) do
       {:ok, did} -> {:ok, did}
       {:error, :not_found} -> {:ok, nil}
       {:error, reason} -> {:error, reason}

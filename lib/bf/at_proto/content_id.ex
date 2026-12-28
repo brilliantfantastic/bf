@@ -1,6 +1,6 @@
-defmodule BrilliantFantastic.Connections.Bluesky.Cid do
+defmodule BrilliantFantastic.AtProto.ContentId do
   @moduledoc """
-  The content ID (CID) Bluesky gives a record: its DAG-CBOR encoding,
+  The content ID (CID) the AT Protocol gives a record: its DAG-CBOR encoding,
   hashed with SHA-256, as a base32 CIDv1 string such as `bafyrei…`.
 
   A reply has to name its parent's CID, so a whole thread can only go out

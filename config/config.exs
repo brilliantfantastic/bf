@@ -57,7 +57,7 @@ config :bf, :bluesky,
 
 # What sends each platform's Echoes (see BrilliantFantastic.Thoughts.Publisher).
 # LinkedIn has none until BF-212, so its Echoes wait. Dev only logs them.
-config :bf, :echo_publishers, %{"bluesky" => BrilliantFantastic.Thoughts.Publishers.Bluesky}
+config :bf, :publishers, %{"bluesky" => BrilliantFantastic.Thoughts.Publishers.Bluesky}
 
 # Configure the endpoint
 config :bf, BrilliantFantasticWeb.Endpoint,

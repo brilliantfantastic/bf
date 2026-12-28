@@ -6,7 +6,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLiveTest do
   import BrilliantFantastic.ConnectionsFixtures
   import BrilliantFantastic.ThoughtsFixtures
 
-  alias BrilliantFantastic.Connections.Bluesky
+  alias BrilliantFantastic.AtProto
   alias BrilliantFantastic.Media.Tigris
   alias BrilliantFantastic.Thoughts
   alias BrilliantFantastic.Thoughts.{LinkPreview, Workers}
@@ -134,7 +134,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLiveTest do
       bluesky_connection_fixture()
       stub_link_preview()
 
-      Req.Test.stub(Bluesky, fn conn ->
+      Req.Test.stub(AtProto, fn conn ->
         assert conn.request_path == "/xrpc/com.atproto.identity.resolveHandle"
 
         case conn.query_params["handle"] do

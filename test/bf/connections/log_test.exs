@@ -5,8 +5,7 @@ defmodule BrilliantFantastic.Connections.LogTest do
   import BrilliantFantastic.ConnectionsFixtures
   import ExUnit.CaptureLog
 
-  alias BrilliantFantastic.Connections
-  alias BrilliantFantastic.Connections.Bluesky
+  alias BrilliantFantastic.{AtProto, Connections}
 
   setup do
     # Ecto logs queries at debug, below the tests' usual level.
@@ -19,7 +18,7 @@ defmodule BrilliantFantastic.Connections.LogTest do
     body =
       bluesky_session_body(%{"accessJwt" => "secret-access", "refreshJwt" => "secret-refresh"})
 
-    Req.Test.stub(Bluesky, &Req.Test.json(&1, body))
+    Req.Test.stub(AtProto, &Req.Test.json(&1, body))
 
     log = capture_log(fn -> assert {:ok, _connection} = Connections.connect_bluesky() end)
 

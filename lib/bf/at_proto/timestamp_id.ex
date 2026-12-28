@@ -1,7 +1,8 @@
-defmodule BrilliantFantastic.Connections.Bluesky.Tid do
+defmodule BrilliantFantastic.AtProto.TimestampId do
   @moduledoc """
-  Record keys for Bluesky posts (TIDs): 13 characters made from a
-  microsecond timestamp and a random clock ID, so they sort by time.
+  Timestamp IDs (TIDs in the AT Protocol's docs), the record keys posts
+  use: 13 characters made from a microsecond timestamp and a random clock
+  ID, so they sort by time.
 
   Choosing a post's key before sending it lets a retry check whether the
   post already went out, and keeps Bluesky from taking it twice.

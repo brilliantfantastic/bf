@@ -7,12 +7,14 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread do
   request. Posts are a millisecond apart, so Bluesky orders them.
   """
 
-  alias BrilliantFantastic.Connections.Bluesky.{Cid, Tid}
+  alias BrilliantFantastic.AtProto.{ContentId, TimestampId}
   alias BrilliantFantastic.Thoughts.Text
 
+  # Bluesky's own record type for a post. Other apps on the AT Protocol
+  # store their records in their own collections.
   @collection "app.bsky.feed.post"
 
-  @doc "The collection posts are written to."
+  @doc "The collection Bluesky posts are written to."
   @spec collection() :: String.t()
   def collection, do: @collection
 
@@ -39,7 +41,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread do
     # A Thought that's only a link card still makes one post.
     texts = if texts == [], do: [""], else: texts
     embed_index = Keyword.get(opts, :embed_index) || length(texts) - 1
-    keys = Tid.generate(length(texts), time)
+    keys = TimestampId.generate(length(texts), time)
 
     texts
     |> Enum.zip(keys)
@@ -60,7 +62,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread do
         key: key,
         uri: "at://#{did}/#{@collection}/#{key}",
         url: "https://bsky.app/profile/#{handle}/post/#{key}",
-        cid: Cid.of(record),
+        cid: ContentId.of(record),
         record: record
       }
 

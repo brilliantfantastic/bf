@@ -4,8 +4,7 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLiveTest do
   import Phoenix.LiveViewTest
   import BrilliantFantastic.ConnectionsFixtures
 
-  alias BrilliantFantastic.Connections
-  alias BrilliantFantastic.Connections.Bluesky
+  alias BrilliantFantastic.{AtProto, Connections}
 
   test "requires sign-in", %{conn: conn} do
     conn = get(conn, ~p"/admin/connections")
@@ -29,7 +28,7 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLiveTest do
     end
 
     test "connects Bluesky with the app password", %{conn: conn} do
-      Req.Test.stub(Bluesky, &Req.Test.json(&1, bluesky_session_body()))
+      Req.Test.stub(AtProto, &Req.Test.json(&1, bluesky_session_body()))
       {:ok, lv, _html} = live(conn, ~p"/admin/connections")
 
       lv |> element("#connect-bluesky") |> render_click()
@@ -40,7 +39,7 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLiveTest do
     end
 
     test "says when Bluesky refuses the app password", %{conn: conn} do
-      Req.Test.stub(Bluesky, &Plug.Conn.send_resp(&1, 401, ""))
+      Req.Test.stub(AtProto, &Plug.Conn.send_resp(&1, 401, ""))
       {:ok, lv, _html} = live(conn, ~p"/admin/connections")
 
       assert lv |> element("#connect-bluesky") |> render_click() =~ "refused the app password"
