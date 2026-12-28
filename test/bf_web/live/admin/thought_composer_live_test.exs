@@ -70,6 +70,21 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLiveTest do
       refute has_element?(lv, "#review-button[disabled]")
     end
 
+    test "picks up the draft the browser kept", %{conn: conn} do
+      bluesky_connection_fixture()
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new")
+
+      render_hook(lv, "restore", %{"body" => "Half a thought"})
+
+      assert has_element?(lv, "#thought-body", "Half a thought")
+      assert has_element?(lv, "#draft-restored")
+      assert has_element?(lv, "#bluesky-split-1", "Half a thought")
+
+      # Text already typed wins over a kept draft.
+      render_hook(lv, "restore", %{"body" => "Something older"})
+      assert has_element?(lv, "#thought-body", "Half a thought")
+    end
+
     test "fetches a card for the last link, which can be removed", %{conn: conn} do
       stub_link_preview()
       {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new")
@@ -117,8 +132,9 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLiveTest do
       assert has_element?(lv, "#thought-body", "Worth a read.")
       lv |> form("#thought-form") |> render_submit()
 
-      {:ok, _lv, html} =
-        lv |> element("#confirm-button") |> render_click() |> follow_redirect(conn)
+      published = lv |> element("#confirm-button") |> render_click()
+      assert_push_event(lv, "draft:clear", %{})
+      {:ok, _lv, html} = follow_redirect(published, conn)
 
       assert html =~ "is live"
 

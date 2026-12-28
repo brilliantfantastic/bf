@@ -10,6 +10,9 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     * **Review:** exactly what each platform gets and the site page.
       Confirm publishes it (see `BrilliantFantastic.Thoughts.publish/2`).
 
+  Until it's published, the text is kept in this browser (localStorage),
+  so a reload or a closed tab doesn't lose it. Publishing clears it.
+
   The switches start as they were on the last Thought. A platform whose
   connection needs renewing is off, with a link to reconnect it.
   """
@@ -38,7 +41,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
        card: nil,
        card_url: nil,
        card_loading?: false,
-       dismissed: MapSet.new()
+       dismissed: MapSet.new(),
+       restored?: false
      )
      |> put_body("")}
   end
@@ -57,6 +61,15 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   @impl true
   def handle_event("change", %{"thought" => %{"body" => body}}, socket) do
     {:noreply, socket |> put_body(body) |> maybe_fetch_card()}
+  end
+
+  # The draft the browser kept, sent once when the page connects.
+  def handle_event("restore", %{"body" => body}, socket) do
+    if socket.assigns.body == "" and String.trim(body) != "" do
+      {:noreply, socket |> put_body(body) |> assign(:restored?, true) |> maybe_fetch_card()}
+    else
+      {:noreply, socket}
+    end
   end
 
   def handle_event("toggle", %{"platform" => platform}, socket) do
@@ -112,6 +125,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       {:ok, thought} ->
         {:noreply,
          socket
+         |> push_event("draft:clear", %{})
          |> put_flash(:info, "Thought #{thought.number} is live.")
          |> push_navigate(to: ~p"/admin/thoughts")}
 
@@ -208,156 +222,181 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash} current_scope={@current_scope}>
-      <div :if={@step == :compose} id="composer" class="space-y-6 pb-28">
-        <.header>
-          New Thought
-          <:subtitle>Written once, echoed where it's switched on.</:subtitle>
-        </.header>
+      <div id="thought-draft" phx-hook=".ThoughtDraft">
+        <div :if={@step == :compose} id="composer" class="space-y-6 pb-28">
+          <.header>
+            New Thought
+            <:subtitle>Written once, echoed where it's switched on.</:subtitle>
+          </.header>
 
-        <.form for={@form} id="thought-form" phx-change="change" phx-submit="review">
-          <label for="thought-body" class="sr-only">Thought</label>
-          <textarea
-            id="thought-body"
-            name={@form[:body].name}
-            rows="7"
-            phx-debounce="400"
-            placeholder="What's on your mind?"
-            class="w-full resize-y rounded-box border border-base-300 bg-base-100 p-4 text-lg leading-relaxed transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >{Phoenix.HTML.Form.normalize_value("textarea", @form[:body].value)}</textarea>
-          <p class="mt-1 text-xs text-base-content/60">
-            A line with only <code>---</code> starts a new Bluesky post.
-          </p>
-        </.form>
-
-        <div id="link-card-slot">
-          <div
-            :if={@card_loading?}
-            id="link-card-loading"
-            class="flex animate-pulse items-center gap-3 rounded-box border border-base-300 p-3 text-sm text-base-content/60"
-          >
-            <.icon name="hero-link" class="size-4" /> Fetching a preview of {Text.site(@card_url)}…
-          </div>
-          <div :if={@card} id="link-card" class="relative">
-            <.card card={@card} />
-            <button
-              id="remove-card"
-              type="button"
-              phx-click="remove_card"
-              class="btn btn-circle btn-xs absolute top-2 right-2 shadow"
-              aria-label="Remove the link card"
-            >
-              <.icon name="hero-x-mark" class="size-4" />
-            </button>
-          </div>
-        </div>
-
-        <fieldset id="platforms" class="space-y-2">
-          <legend class="mb-2 text-sm font-semibold">Echo to</legend>
-          <.switch
-            :for={platform <- Thoughts.platforms()}
-            platform={platform}
-            on={platform in @on}
-            reconnect?={@connections[platform].reconnect?}
-            note={note(platform, @linkedin)}
-          />
-        </fieldset>
-
-        <section :if={"bluesky" in @on and @thread != []} id="bluesky-split" class="space-y-2">
-          <h2 class="text-sm font-semibold">
-            Bluesky thread · {length(@thread)} {if length(@thread) == 1, do: "post", else: "posts"}
-          </h2>
-          <ol class="space-y-2">
-            <li
-              :for={{post, index} <- Enum.with_index(@thread, 1)}
-              id={"bluesky-split-#{index}"}
-              class="rounded-box border border-base-300 p-3 text-sm"
-            >
-              <p class="whitespace-pre-wrap"><.linked_text text={post} /></p>
-              <span class="mt-1 block text-right text-xs text-base-content/50">
-                {String.length(post)}/{Text.bluesky_limit()}
-              </span>
-            </li>
-          </ol>
-        </section>
-
-        <div class="fixed inset-x-0 bottom-0 border-t border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur">
-          <div class="mx-auto flex max-w-2xl items-center justify-end gap-3">
-            <p :if={"linkedin" in @on and @linkedin_over?} class="text-sm text-error">
-              Too long for LinkedIn.
+          <.form for={@form} id="thought-form" phx-change="change" phx-submit="review">
+            <label for="thought-body" class="sr-only">Thought</label>
+            <textarea
+              id="thought-body"
+              name={@form[:body].name}
+              rows="7"
+              phx-debounce="400"
+              placeholder="What's on your mind?"
+              class="w-full resize-y rounded-box border border-base-300 bg-base-100 p-4 text-lg leading-relaxed transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            >{Phoenix.HTML.Form.normalize_value("textarea", @form[:body].value)}</textarea>
+            <p class="mt-1 text-xs text-base-content/60">
+              A line with only <code>---</code> starts a new Bluesky post.
             </p>
-            <button
-              id="review-button"
-              type="submit"
-              form="thought-form"
-              disabled={not @ready?}
-              class="btn btn-primary"
+            <p :if={@restored?} id="draft-restored" class="mt-1 text-xs text-base-content/60">
+              <.icon name="hero-arrow-uturn-left" class="size-3" /> Picked up where you left off.
+            </p>
+          </.form>
+
+          <div id="link-card-slot">
+            <div
+              :if={@card_loading?}
+              id="link-card-loading"
+              class="flex animate-pulse items-center gap-3 rounded-box border border-base-300 p-3 text-sm text-base-content/60"
             >
-              Review <.icon name="hero-arrow-right" class="size-4" />
-            </button>
+              <.icon name="hero-link" class="size-4" /> Fetching a preview of {Text.site(@card_url)}…
+            </div>
+            <div :if={@card} id="link-card" class="relative">
+              <.card card={@card} />
+              <button
+                id="remove-card"
+                type="button"
+                phx-click="remove_card"
+                class="btn btn-circle btn-xs absolute top-2 right-2 shadow"
+                aria-label="Remove the link card"
+              >
+                <.icon name="hero-x-mark" class="size-4" />
+              </button>
+            </div>
+          </div>
+
+          <fieldset id="platforms" class="space-y-2">
+            <legend class="mb-2 text-sm font-semibold">Echo to</legend>
+            <.switch
+              :for={platform <- Thoughts.platforms()}
+              platform={platform}
+              on={platform in @on}
+              reconnect?={@connections[platform].reconnect?}
+              note={note(platform, @linkedin)}
+            />
+          </fieldset>
+
+          <section :if={"bluesky" in @on and @thread != []} id="bluesky-split" class="space-y-2">
+            <h2 class="text-sm font-semibold">
+              Bluesky thread · {length(@thread)} {if length(@thread) == 1, do: "post", else: "posts"}
+            </h2>
+            <ol class="space-y-2">
+              <li
+                :for={{post, index} <- Enum.with_index(@thread, 1)}
+                id={"bluesky-split-#{index}"}
+                class="rounded-box border border-base-300 p-3 text-sm"
+              >
+                <p class="whitespace-pre-wrap"><.linked_text text={post} /></p>
+                <span class="mt-1 block text-right text-xs text-base-content/50">
+                  {String.length(post)}/{Text.bluesky_limit()}
+                </span>
+              </li>
+            </ol>
+          </section>
+
+          <div class="fixed inset-x-0 bottom-0 border-t border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur">
+            <div class="mx-auto flex max-w-2xl items-center justify-end gap-3">
+              <p :if={"linkedin" in @on and @linkedin_over?} class="text-sm text-error">
+                Too long for LinkedIn.
+              </p>
+              <button
+                id="review-button"
+                type="submit"
+                form="thought-form"
+                disabled={not @ready?}
+                class="btn btn-primary"
+              >
+                Review <.icon name="hero-arrow-right" class="size-4" />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div :if={@step == :review} id="review" class="space-y-8 pb-28">
-        <.header>
-          Review Thought {@number}
-          <:subtitle>Exactly what goes out. Publish sends it; there's no undo.</:subtitle>
-        </.header>
+        <div :if={@step == :review} id="review" class="space-y-8 pb-28">
+          <.header>
+            Review Thought {@number}
+            <:subtitle>Exactly what goes out. Publish sends it; there's no undo.</:subtitle>
+          </.header>
 
-        <section :if={"bluesky" in @on} id="review-bluesky" class="space-y-2">
-          <h2 class="text-sm font-semibold">Bluesky</h2>
-          <ol class="space-y-0 overflow-hidden rounded-box border border-base-300">
-            <li
-              :for={{post, index} <- Enum.with_index(@thread, 1)}
-              id={"review-bluesky-#{index}"}
-              class="border-base-300 p-4 not-last:border-b"
-            >
-              <p class="mb-1 text-sm">
-                <span class="font-semibold">@{@connections["bluesky"].account}</span>
-                <span class="text-base-content/50">· {index}/{length(@thread)}</span>
-              </p>
-              <p class="whitespace-pre-wrap"><.linked_text text={post} /></p>
-              <div :if={@card && index == card_post(@thread, @card)} class="mt-3">
-                <.card card={@card} />
-              </div>
-            </li>
-          </ol>
-        </section>
+          <section :if={"bluesky" in @on} id="review-bluesky" class="space-y-2">
+            <h2 class="text-sm font-semibold">Bluesky</h2>
+            <ol class="space-y-0 overflow-hidden rounded-box border border-base-300">
+              <li
+                :for={{post, index} <- Enum.with_index(@thread, 1)}
+                id={"review-bluesky-#{index}"}
+                class="border-base-300 p-4 not-last:border-b"
+              >
+                <p class="mb-1 text-sm">
+                  <span class="font-semibold">@{@connections["bluesky"].account}</span>
+                  <span class="text-base-content/50">· {index}/{length(@thread)}</span>
+                </p>
+                <p class="whitespace-pre-wrap"><.linked_text text={post} /></p>
+                <div :if={@card && index == card_post(@thread, @card)} class="mt-3">
+                  <.card card={@card} />
+                </div>
+              </li>
+            </ol>
+          </section>
 
-        <section :if={"linkedin" in @on} id="review-linkedin" class="space-y-2">
-          <h2 class="text-sm font-semibold">LinkedIn</h2>
-          <div class="rounded-box border border-base-300 p-4">
-            <p class="mb-2 text-sm font-semibold">{@connections["linkedin"].account}</p>
-            <p class="whitespace-pre-wrap">{@linkedin}</p>
-            <div :if={@card} class="mt-3"><.card card={@card} /></div>
-          </div>
-        </section>
+          <section :if={"linkedin" in @on} id="review-linkedin" class="space-y-2">
+            <h2 class="text-sm font-semibold">LinkedIn</h2>
+            <div class="rounded-box border border-base-300 p-4">
+              <p class="mb-2 text-sm font-semibold">{@connections["linkedin"].account}</p>
+              <p class="whitespace-pre-wrap">{@linkedin}</p>
+              <div :if={@card} class="mt-3"><.card card={@card} /></div>
+            </div>
+          </section>
 
-        <section id="review-site" class="space-y-2">
-          <h2 class="text-sm font-semibold">bf.lol/thoughts/{@number}</h2>
-          <div class="composer-site-preview overflow-hidden rounded-box border border-base-300">
-            <.logbook_show thought={@thought} chain={[@thought]} />
-          </div>
-        </section>
+          <section id="review-site" class="space-y-2">
+            <h2 class="text-sm font-semibold">bf.lol/thoughts/{@number}</h2>
+            <div class="composer-site-preview overflow-hidden rounded-box border border-base-300">
+              <.logbook_show thought={@thought} chain={[@thought]} />
+            </div>
+          </section>
 
-        <div class="fixed inset-x-0 bottom-0 border-t border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur">
-          <div class="mx-auto flex max-w-2xl items-center justify-between gap-3">
-            <button id="back-button" type="button" phx-click="back" class="btn btn-ghost">
-              <.icon name="hero-arrow-left" class="size-4" /> Edit
-            </button>
-            <button
-              id="confirm-button"
-              type="button"
-              phx-click="confirm"
-              phx-disable-with="Publishing…"
-              class="btn btn-primary"
-            >
-              Publish
-            </button>
+          <div class="fixed inset-x-0 bottom-0 border-t border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur">
+            <div class="mx-auto flex max-w-2xl items-center justify-between gap-3">
+              <button id="back-button" type="button" phx-click="back" class="btn btn-ghost">
+                <.icon name="hero-arrow-left" class="size-4" /> Edit
+              </button>
+              <button
+                id="confirm-button"
+                type="button"
+                phx-click="confirm"
+                phx-disable-with="Publishing…"
+                class="btn btn-primary"
+              >
+                Publish
+              </button>
+            </div>
           </div>
         </div>
       </div>
     </Layouts.app>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".ThoughtDraft">
+      // Keeps the unsent text in this browser until it's published.
+      const KEY = "bf:thought-draft"
+
+      export default {
+        mounted() {
+          const saved = localStorage.getItem(KEY)
+          const textarea = this.el.querySelector("#thought-body")
+          if (saved && textarea && textarea.value === "") this.pushEvent("restore", {body: saved})
+
+          this.el.addEventListener("input", e => {
+            if (e.target.id !== "thought-body") return
+            if (e.target.value.trim() === "") localStorage.removeItem(KEY)
+            else localStorage.setItem(KEY, e.target.value)
+          })
+
+          this.handleEvent("draft:clear", () => localStorage.removeItem(KEY))
+        }
+      }
+    </script>
     """
   end
 
