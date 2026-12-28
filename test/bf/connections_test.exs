@@ -206,4 +206,15 @@ defmodule BrilliantFantastic.ConnectionsTest do
       assert Connections.days_until_expiry(connection) == nil
     end
   end
+
+  describe "disconnect/1" do
+    test "deletes only that platform's connection" do
+      bluesky_connection_fixture()
+      linkedin_connection_fixture()
+
+      assert Connections.disconnect(:linkedin) == :ok
+      assert Connections.get_connection(:linkedin) == nil
+      assert Connections.get_connection(:bluesky)
+    end
+  end
 end

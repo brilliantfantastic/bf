@@ -52,6 +52,17 @@ defmodule BrilliantFantastic.Connections do
   def days_until_expiry(%Connection{expires_at: expires_at}, now),
     do: Date.diff(DateTime.to_date(expires_at), DateTime.to_date(now))
 
+  @doc """
+  Forgets a platform's connection, so Echoes stop going there until Jamie
+  connects again. The tokens are only deleted here, not revoked on the
+  platform.
+  """
+  @spec disconnect(:bluesky | :linkedin) :: :ok
+  def disconnect(platform) do
+    Connection |> where(platform: ^platform) |> Repo.delete_all()
+    :ok
+  end
+
   ## Bluesky
 
   @doc """

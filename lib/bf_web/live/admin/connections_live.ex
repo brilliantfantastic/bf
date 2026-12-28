@@ -38,6 +38,21 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLive do
     {:noreply, load_connections(socket)}
   end
 
+  def handle_event("disconnect", %{"platform" => platform}, socket) do
+    {platform, name} =
+      case platform do
+        "bluesky" -> {:bluesky, "Bluesky"}
+        "linkedin" -> {:linkedin, "LinkedIn"}
+      end
+
+    :ok = Connections.disconnect(platform)
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "#{name} disconnected.")
+     |> load_connections()}
+  end
+
   defp load_connections(socket) do
     assign(socket,
       now: DateTime.utc_now(),
@@ -60,6 +75,7 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLive do
       <ul class="divide-y divide-base-300 rounded-box border border-base-300">
         <.connection
           id="bluesky-connection"
+          platform="bluesky"
           name="Bluesky"
           connection={@bluesky}
           now={@now}
@@ -81,6 +97,7 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLive do
 
         <.connection
           id="linkedin-connection"
+          platform="linkedin"
           name="LinkedIn"
           connection={@linkedin}
           now={@now}
@@ -103,6 +120,7 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLive do
   end
 
   attr :id, :string, required: true
+  attr :platform, :string, required: true
   attr :name, :string, required: true
   attr :connection, :any, required: true
   attr :now, DateTime, required: true
@@ -142,8 +160,21 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLive do
           {@name} expires {expiry(@days)}.
         </p>
       </div>
-      <div :if={@configured?} class="flex-none">
-        {render_slot(@action, if(@connection, do: "Reconnect", else: "Connect"))}
+      <div class="flex flex-none items-center gap-2">
+        <button
+          :if={@connection}
+          id={"disconnect-#{@platform}"}
+          type="button"
+          phx-click="disconnect"
+          phx-value-platform={@platform}
+          data-confirm={"Disconnect #{@name}? Echoes won't go there until you connect again."}
+          class="btn btn-sm btn-ghost"
+        >
+          Disconnect
+        </button>
+        <%= if @configured? do %>
+          {render_slot(@action, if(@connection, do: "Reconnect", else: "Connect"))}
+        <% end %>
       </div>
     </li>
     """

@@ -69,5 +69,26 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLiveTest do
       assert lv |> element("#linkedin-connection [data-role=status]") |> render() =~ "Expired"
       refute has_element?(lv, "#linkedin-connection [data-role=expiry]")
     end
+
+    test "disconnects a connection", %{conn: conn} do
+      linkedin_connection_fixture()
+      {:ok, lv, _html} = live(conn, ~p"/admin/connections")
+
+      assert lv |> element("#disconnect-linkedin") |> render_click() =~ "LinkedIn disconnected"
+
+      assert lv |> element("#linkedin-connection [data-role=status]") |> render() =~
+               "Not connected"
+
+      refute has_element?(lv, "#disconnect-linkedin")
+      assert Connections.get_connection(:linkedin) == nil
+    end
+
+    test "offers Disconnect only for a saved connection", %{conn: conn} do
+      bluesky_connection_fixture()
+      {:ok, lv, _html} = live(conn, ~p"/admin/connections")
+
+      assert has_element?(lv, "#disconnect-bluesky")
+      refute has_element?(lv, "#disconnect-linkedin")
+    end
   end
 end
