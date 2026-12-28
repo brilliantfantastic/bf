@@ -2,9 +2,9 @@ defmodule BrilliantFantastic.Thoughts.LinkPreview do
   @moduledoc """
   Makes a Thought's link card from the linked page's Open Graph tags.
 
-  `fetch/1` reads the page with Req. `copy_image/1` copies the card's
-  image to the media bucket, so the card doesn't change or break when the
-  linked site does. The copy is resized to at most 1200 pixels wide, saved
+  `fetch/1` reads the page with Req, and `Parser` reads the card's details
+  from it. `copy_image/1` copies the card's image to the media bucket, so
+  the card doesn't change or break when the linked site does. The copy is resized to at most 1200 pixels wide, saved
   as WebP, and stored under a key made from its contents, so copying the
   same image twice stores it once.
   """
@@ -12,29 +12,20 @@ defmodule BrilliantFantastic.Thoughts.LinkPreview do
 
   alias BrilliantFantastic.Media
   alias BrilliantFantastic.Media.Bucket
+  alias BrilliantFantastic.Thoughts.LinkPreview.Parser
 
-  @max_title 300
-  @max_description 1000
   @image_width 1200
 
-  @type preview :: %{
-          url: String.t(),
-          title: String.t(),
-          description: String.t(),
-          image_url: String.t() | nil
-        }
-
   @doc """
-  Reads a page's Open Graph tags (falling back to its `<title>`, its
-  description and its Twitter tags). Returns `{:error, :no_preview}` when
-  the page has no title to show.
+  Reads a page with Req and parses its preview (see `Parser`). Returns
+  `{:error, :no_preview}` when the page has no title to show.
   """
-  @spec fetch(String.t()) :: {:ok, preview()} | {:error, term()}
+  @spec fetch(String.t()) :: {:ok, Parser.preview()} | {:error, term()}
   def fetch(url) do
     with :ok <- web_address(url),
          {:ok, %Req.Response{status: 200} = response} <- Req.get(req(), url: url),
          true <- html?(response) || {:error, :not_html} do
-      case parse(response.body, url) do
+      case Parser.parse(response.body, url) do
         %{title: ""} -> {:error, :no_preview}
         preview -> {:ok, preview}
       end
@@ -42,30 +33,6 @@ defmodule BrilliantFantastic.Thoughts.LinkPreview do
       {:ok, %Req.Response{status: status}} -> {:error, {:http, status}}
       {:error, reason} -> {:error, reason}
     end
-  end
-
-  @doc "The preview a page's HTML gives, with relative image addresses made whole."
-  @spec parse(String.t(), String.t()) :: preview()
-  def parse(html, url) do
-    tags = meta_tags(html)
-    pick = fn names -> Enum.find_value(names, "", &present(tags[&1])) end
-
-    image =
-      case pick.(["og:image:secure_url", "og:image", "og:image:url", "twitter:image"]) do
-        "" -> nil
-        image -> url |> URI.merge(image) |> to_string()
-      end
-
-    %{
-      url: url,
-      title:
-        (present(pick.(["og:title", "twitter:title"])) || title_tag(html) || "")
-        |> String.slice(0, @max_title),
-      description:
-        pick.(["og:description", "twitter:description", "description"])
-        |> String.slice(0, @max_description),
-      image_url: image
-    }
   end
 
   @doc """
@@ -129,77 +96,6 @@ defmodule BrilliantFantastic.Thoughts.LinkPreview do
     |> Req.Response.get_header("content-type")
     |> Enum.any?(&String.contains?(&1, "html"))
   end
-
-  # Every <meta> tag's property or name, lowercased, with its content. The
-  # first tag with a name wins.
-  defp meta_tags(html) do
-    ~r/<meta\s[^>]*>/i
-    |> Regex.scan(html)
-    |> Enum.reduce(%{}, fn [tag], tags ->
-      attrs = attributes(tag)
-
-      case {attrs["property"] || attrs["name"], attrs["content"]} do
-        {name, content} when is_binary(name) and is_binary(content) ->
-          Map.put_new(tags, String.downcase(name), decode(content))
-
-        _ ->
-          tags
-      end
-    end)
-  end
-
-  defp attributes(tag) do
-    ~r/([a-zA-Z:_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/
-    |> Regex.scan(tag)
-    |> Map.new(fn [_all, name | values] ->
-      {String.downcase(name), Enum.find(values, "", &(&1 != ""))}
-    end)
-  end
-
-  defp title_tag(html) do
-    case Regex.run(~r/<title[^>]*>(.*?)<\/title>/is, html) do
-      [_, title] -> title |> decode() |> present()
-      nil -> nil
-    end
-  end
-
-  @entities %{
-    "amp" => "&",
-    "lt" => "<",
-    "gt" => ">",
-    "quot" => "\"",
-    "apos" => "'",
-    "nbsp" => " ",
-    "mdash" => "—",
-    "ndash" => "–",
-    "hellip" => "…",
-    "rsquo" => "’",
-    "lsquo" => "‘",
-    "rdquo" => "”",
-    "ldquo" => "“"
-  }
-
-  defp decode(text) do
-    ~r/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/
-    |> Regex.replace(text, fn whole, entity ->
-      case entity do
-        "#x" <> hex -> codepoint(String.to_integer(hex, 16), whole)
-        "#" <> decimal -> codepoint(String.to_integer(decimal), whole)
-        name -> Map.get(@entities, name, whole)
-      end
-    end)
-    |> String.replace(~r/\s+/, " ")
-    |> String.trim()
-  end
-
-  defp codepoint(code, whole) do
-    <<code::utf8>>
-  rescue
-    ArgumentError -> whole
-  end
-
-  defp present(value) when is_binary(value) and value != "", do: value
-  defp present(_value), do: nil
 
   defp digest(bytes),
     do: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower) |> binary_part(0, 32)

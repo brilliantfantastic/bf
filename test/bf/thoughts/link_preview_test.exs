@@ -13,24 +13,6 @@ defmodule BrilliantFantastic.Thoughts.LinkPreviewTest do
   </head><body></body></html>
   """
 
-  describe "parse/2" do
-    test "reads Open Graph tags, decoding entities and resolving the image" do
-      assert LinkPreview.parse(@page, "https://example.com/posts/1") == %{
-               url: "https://example.com/posts/1",
-               title: "Tom & Jerry's “Big” Day",
-               description: "A plain description",
-               image_url: "https://example.com/images/card.png"
-             }
-    end
-
-    test "falls back to the <title> tag" do
-      preview = LinkPreview.parse("<title>\n  Just a title </title>", "https://example.com")
-      assert preview.title == "Just a title"
-      assert preview.description == ""
-      assert preview.image_url == nil
-    end
-  end
-
   describe "fetch/1" do
     test "reads the page with Req" do
       Req.Test.stub(LinkPreview, fn conn ->
