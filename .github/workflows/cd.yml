@@ -17,8 +17,13 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
 
+    # Gigalixir's git server and API both take the account's email and API
+    # key as basic auth. The account has two-factor on, which a password
+    # login would need a code for, so neither the CLI nor a login is used.
     env:
       GIGALIXIR_APP_NAME: ${{ secrets.GIGALIXIR_APP_NAME }}
+      GIGALIXIR_EMAIL: ${{ secrets.GIGALIXIR_EMAIL }}
+      GIGALIXIR_API_KEY: ${{ secrets.GIGALIXIR_API_KEY }}
 
     steps:
       - name: Checkout code
@@ -26,19 +31,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install Gigalixir CLI
-        run: sudo pip install gigalixir
-
-      - name: Authenticate with Gigalixir
-        run: gigalixir login -e "$GIGALIXIR_EMAIL" -y -p "$GIGALIXIR_PASSWORD"
-        env:
-          GIGALIXIR_EMAIL: ${{ secrets.GIGALIXIR_EMAIL }}
-          GIGALIXIR_PASSWORD: ${{ secrets.GIGALIXIR_PASSWORD }}
-
       - name: Deploy
         run: |
-          gigalixir git:remote "$GIGALIXIR_APP_NAME"
-          git push -f gigalixir HEAD:refs/heads/master
+          auth=$(printf '%s:%s' "$GIGALIXIR_EMAIL" "$GIGALIXIR_API_KEY" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c http.extraHeader="Authorization: Basic $auth" \
+            push -f "https://git.gigalixir.com/$GIGALIXIR_APP_NAME.git" HEAD:refs/heads/master
 
       # The new release runs its migrations as it starts, before it listens
       # (see BrilliantFantastic.Application), and the old pod keeps serving
@@ -48,9 +46,10 @@ jobs:
         run: |
           deployed=$(git rev-parse HEAD)
           for attempt in $(seq 1 60); do
-            pods=$(gigalixir ps -a "$GIGALIXIR_APP_NAME" | sed -n '/^{/,$p')
+            pods=$(curl -fsS -u "$GIGALIXIR_EMAIL:$GIGALIXIR_API_KEY" \
+              "https://api.gigalixir.com/api/apps/$GIGALIXIR_APP_NAME/status" | jq '.data.pods')
             if echo "$pods" | jq -e --arg sha "$deployed" \
-              '(.pods | length) > 0 and all(.pods[]; .sha == $sha and .status == "Healthy")' > /dev/null; then
+              'length > 0 and all(.[]; .sha == $sha and .status == "Healthy")' > /dev/null; then
               echo "All pods run $deployed"
               exit 0
             fi
