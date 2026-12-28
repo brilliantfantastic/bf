@@ -1,7 +1,7 @@
 defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.ThreadTest do
   use ExUnit.Case, async: true
 
-  alias BrilliantFantastic.AtProto.ContentId
+  alias BrilliantFantastic.Connections.AtProto.ContentId
   alias BrilliantFantastic.Thoughts.LinkCard
   alias BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread
 

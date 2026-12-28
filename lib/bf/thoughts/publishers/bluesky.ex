@@ -17,7 +17,8 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
   """
   @behaviour BrilliantFantastic.Thoughts.Publisher
 
-  alias BrilliantFantastic.{AtProto, Connections, Media, Repo}
+  alias BrilliantFantastic.{Connections, Media, Repo}
+  alias BrilliantFantastic.Connections.AtProto
   alias BrilliantFantastic.Thoughts.{Echo, Text}
   alias BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread
 

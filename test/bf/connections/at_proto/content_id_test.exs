@@ -1,7 +1,7 @@
-defmodule BrilliantFantastic.AtProto.ContentIdTest do
+defmodule BrilliantFantastic.Connections.AtProto.ContentIdTest do
   use ExUnit.Case, async: true
 
-  alias BrilliantFantastic.AtProto.ContentId
+  alias BrilliantFantastic.Connections.AtProto.ContentId
 
   # Real public posts and the CIDs Bluesky gave them: a reply, a link card
   # with an image and facets, and an image post.

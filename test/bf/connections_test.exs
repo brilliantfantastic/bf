@@ -3,7 +3,8 @@ defmodule BrilliantFantastic.ConnectionsTest do
 
   import BrilliantFantastic.ConnectionsFixtures
 
-  alias BrilliantFantastic.{AtProto, Connections}
+  alias BrilliantFantastic.Connections
+  alias BrilliantFantastic.Connections.AtProto
   alias BrilliantFantastic.Connections.LinkedIn
 
   describe "connect_bluesky/0" do

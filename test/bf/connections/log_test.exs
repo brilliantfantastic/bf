@@ -5,7 +5,8 @@ defmodule BrilliantFantastic.Connections.LogTest do
   import BrilliantFantastic.ConnectionsFixtures
   import ExUnit.CaptureLog
 
-  alias BrilliantFantastic.{AtProto, Connections}
+  alias BrilliantFantastic.Connections
+  alias BrilliantFantastic.Connections.AtProto
 
   setup do
     # Ecto logs queries at debug, below the tests' usual level.

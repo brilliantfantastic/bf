@@ -1,4 +1,4 @@
-defmodule BrilliantFantastic.AtProto.TimestampId do
+defmodule BrilliantFantastic.Connections.AtProto.TimestampId do
   @moduledoc """
   Timestamp IDs (TIDs in the AT Protocol's docs), the record keys posts
   use: 13 characters made from a microsecond timestamp and a random clock

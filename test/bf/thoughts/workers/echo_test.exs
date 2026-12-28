@@ -5,8 +5,8 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
   import BrilliantFantastic.ConnectionsFixtures
   import BrilliantFantastic.ThoughtsFixtures
 
-  alias BrilliantFantastic.AtProto
-  alias BrilliantFantastic.AtProto.ContentId
+  alias BrilliantFantastic.Connections.AtProto
+  alias BrilliantFantastic.Connections.AtProto.ContentId
   alias BrilliantFantastic.Media
   alias BrilliantFantastic.Repo
   alias BrilliantFantastic.Thoughts.{Echo, Workers}

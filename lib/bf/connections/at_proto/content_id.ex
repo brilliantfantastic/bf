@@ -1,4 +1,4 @@
-defmodule BrilliantFantastic.AtProto.ContentId do
+defmodule BrilliantFantastic.Connections.AtProto.ContentId do
   @moduledoc """
   The content ID (CID) the AT Protocol gives a record: its DAG-CBOR encoding,
   hashed with SHA-256, as a base32 CIDv1 string such as `bafyrei…`.

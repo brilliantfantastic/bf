@@ -1,7 +1,7 @@
-defmodule BrilliantFantastic.AtProto.TimestampIdTest do
+defmodule BrilliantFantastic.Connections.AtProto.TimestampIdTest do
   use ExUnit.Case, async: true
 
-  alias BrilliantFantastic.AtProto.TimestampId
+  alias BrilliantFantastic.Connections.AtProto.TimestampId
 
   test "generate/2 makes 13-character keys in increasing order" do
     keys = TimestampId.generate(5, ~U[2026-12-27 20:00:00Z])

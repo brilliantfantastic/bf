@@ -1,4 +1,4 @@
-defmodule BrilliantFantastic.AtProto do
+defmodule BrilliantFantastic.Connections.AtProto do
   @moduledoc """
   The AT Protocol, which Bluesky runs on, over Req: sessions, and writing,
   reading and uploading records. Its calls are the protocol's own
@@ -13,9 +13,9 @@ defmodule BrilliantFantastic.AtProto do
     * **PDS** (personal data server): the server that holds an account's
       records, saved with the session as `"service"`.
     * **Record key**: a record's name within its collection. Posts use
-      timestamp IDs (`BrilliantFantastic.AtProto.TimestampId`).
+      timestamp IDs (`BrilliantFantastic.Connections.AtProto.TimestampId`).
     * **CID** (content ID): a hash of a record's contents
-      (`BrilliantFantastic.AtProto.ContentId`).
+      (`BrilliantFantastic.Connections.AtProto.ContentId`).
 
   Signing in with the app password (`createSession`) is limited to 300 a
   day, so the session is saved and renewed with `refreshSession` instead.

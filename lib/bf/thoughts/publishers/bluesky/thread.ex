@@ -7,7 +7,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread do
   request. Posts are a millisecond apart, so Bluesky orders them.
   """
 
-  alias BrilliantFantastic.AtProto.{ContentId, TimestampId}
+  alias BrilliantFantastic.Connections.AtProto.{ContentId, TimestampId}
   alias BrilliantFantastic.Thoughts.Text
 
   # Bluesky's own record type for a post. Other apps on the AT Protocol

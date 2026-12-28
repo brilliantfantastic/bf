@@ -6,7 +6,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLiveTest do
   import BrilliantFantastic.ConnectionsFixtures
   import BrilliantFantastic.ThoughtsFixtures
 
-  alias BrilliantFantastic.AtProto
+  alias BrilliantFantastic.Connections.AtProto
   alias BrilliantFantastic.Media.Tigris
   alias BrilliantFantastic.Thoughts
   alias BrilliantFantastic.Thoughts.{LinkPreview, Workers}

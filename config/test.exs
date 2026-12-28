@@ -64,7 +64,7 @@ config :bf, :bluesky, app_password: "test-app-password"
 config :bf, :linkedin, client_id: "test-client-id", client_secret: "test-client-secret"
 
 config :bf, :at_proto_req_options,
-  plug: {Req.Test, BrilliantFantastic.AtProto},
+  plug: {Req.Test, BrilliantFantastic.Connections.AtProto},
   retry: false
 
 # Stub downloads from the media bucket (see BrilliantFantastic.Media)

@@ -4,7 +4,8 @@ defmodule BrilliantFantasticWeb.Admin.ConnectionsLiveTest do
   import Phoenix.LiveViewTest
   import BrilliantFantastic.ConnectionsFixtures
 
-  alias BrilliantFantastic.{AtProto, Connections}
+  alias BrilliantFantastic.Connections
+  alias BrilliantFantastic.Connections.AtProto
 
   test "requires sign-in", %{conn: conn} do
     conn = get(conn, ~p"/admin/connections")

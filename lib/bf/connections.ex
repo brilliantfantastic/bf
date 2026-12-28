@@ -11,8 +11,7 @@ defmodule BrilliantFantastic.Connections do
 
   require Logger
 
-  alias BrilliantFantastic.AtProto
-  alias BrilliantFantastic.Connections.{Connection, LinkedIn}
+  alias BrilliantFantastic.Connections.{AtProto, Connection, LinkedIn}
   alias BrilliantFantastic.Repo
 
   # Renew the Bluesky access token when it has less than this left.
