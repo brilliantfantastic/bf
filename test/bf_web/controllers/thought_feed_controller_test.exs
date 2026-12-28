@@ -15,6 +15,7 @@ defmodule BrilliantFantasticWeb.ThoughtFeedControllerTest do
     conn = get(conn, ~p"/thoughts/feed.xml")
 
     assert ["application/atom+xml" <> _] = get_resp_header(conn, "content-type")
+    assert get_resp_header(conn, "x-robots-tag") == ["noindex"]
   end
 
   test "has every Thought, newest first, at its permanent address", %{conn: conn} do
