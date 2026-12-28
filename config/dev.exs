@@ -13,7 +13,7 @@ config :bf, BrilliantFantastic.Repo,
 
 # Log Echoes instead of sending them. To try a real Bluesky account, use
 # BrilliantFantastic.Thoughts.Publishers.Bluesky here.
-config :bf, :echo_publishers, %{"bluesky" => BrilliantFantastic.Thoughts.Publishers.Log}
+config :bf, :publishers, %{"bluesky" => BrilliantFantastic.Thoughts.Publishers.Log}
 
 # For development, we disable any cache and enable
 # debugging and code reloading.
