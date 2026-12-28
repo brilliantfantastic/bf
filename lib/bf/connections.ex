@@ -161,6 +161,19 @@ defmodule BrilliantFantastic.Connections do
     })
   end
 
+  @doc """
+  The DID of a Bluesky handle, `nil` when no account has it, or an error
+  when the lookup fails. Needs no sign-in.
+  """
+  @spec resolve_bluesky_handle(String.t()) :: {:ok, String.t() | nil} | {:error, term()}
+  def resolve_bluesky_handle(handle) do
+    case Bluesky.resolve_handle(bluesky_config()[:service], handle) do
+      {:ok, did} -> {:ok, did}
+      {:error, :not_found} -> {:ok, nil}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   ## LinkedIn
 
   @doc "The LinkedIn page that starts the OAuth flow."

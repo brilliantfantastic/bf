@@ -38,6 +38,49 @@ defmodule BrilliantFantastic.Thoughts.Text.Bluesky do
   end
 
   @doc """
+  Which post of a thread (counting from 0) gets the link card: the one
+  that still holds its link, or the last when the card stands in for a
+  link that ended the text.
+  """
+  @spec card_index([String.t()], String.t()) :: non_neg_integer()
+  def card_index(thread, card_url) do
+    Enum.find_index(thread, &String.contains?(&1, card_url)) || max(length(thread) - 1, 0)
+  end
+
+  @doc "The handles a post mentions, each once, for `facets/2` to resolve."
+  @spec handles(String.t()) :: [String.t()]
+  def handles(text) do
+    @mention |> Regex.scan(text, capture: :all_but_first) |> List.flatten() |> Enum.uniq()
+  end
+
+  @doc """
+  A post split for showing it as Bluesky will: `{kind, text}` for each
+  facet, where kind is `:link`, `:mention` or `:tag`, and plain strings
+  around them. Takes the same `resolve_handle` as `facets/2`.
+  """
+  @spec segments(String.t(), (String.t() -> String.t() | nil)) ::
+          [String.t() | {:link | :mention | :tag, String.t()}]
+  def segments(text, resolve_handle) do
+    {segments, rest} =
+      text
+      |> facets(resolve_handle)
+      |> Enum.reduce({[], 0}, fn %{"index" => index, "features" => [feature]}, {acc, from} ->
+        %{"byteStart" => start, "byteEnd" => stop} = index
+        span = {kind(feature), binary_part(text, start, stop - start)}
+        {acc ++ plain(text, from, start) ++ [span], stop}
+      end)
+
+    segments ++ plain(text, rest, byte_size(text))
+  end
+
+  defp kind(%{"$type" => "app.bsky.richtext.facet#link"}), do: :link
+  defp kind(%{"$type" => "app.bsky.richtext.facet#mention"}), do: :mention
+  defp kind(%{"$type" => "app.bsky.richtext.facet#tag"}), do: :tag
+
+  defp plain(_text, from, to) when from >= to, do: []
+  defp plain(text, from, to), do: [binary_part(text, from, to - from)]
+
+  @doc """
   The links, mentions and hashtags in a post, as Bluesky facets: each
   marks a span of the text by UTF-8 byte offsets, since Bluesky doesn't
   find them itself.

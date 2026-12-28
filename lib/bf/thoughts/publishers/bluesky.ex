@@ -11,9 +11,9 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
      already has, so nothing posts twice.
 
   Links, `#hashtags` and `@handles` that resolve become facets. A link
-  card becomes an external embed on the last post, since it stands in for
-  the link that ends the text; its image is uploaded when it's under
-  Bluesky's 1 MB limit.
+  card becomes an external embed on the post the composer's review shows
+  it on (see `Text.Bluesky.card_index/2`); its image is uploaded when it's
+  under Bluesky's 1 MB limit.
   """
   @behaviour BrilliantFantastic.Thoughts.Publisher
 
@@ -63,14 +63,15 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
     card_url = thought.link_card && thought.link_card.url
     service = connection.credentials["service"]
 
+    texts = Text.Bluesky.thread(thought.body, card_url)
+
     parts =
-      thought.body
-      |> Text.Bluesky.thread(card_url)
-      |> Thread.build(
+      Thread.build(texts,
         did: connection.account_id,
         handle: connection.account_name,
         resolve_handle: &resolve_handle!(service, &1),
-        embed: embed
+        embed: embed,
+        embed_index: card_url && Text.Bluesky.card_index(texts, card_url)
       )
 
     {:ok, parts}

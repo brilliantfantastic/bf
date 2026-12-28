@@ -99,4 +99,42 @@ defmodule BrilliantFantastic.Thoughts.Text.BlueskyTest do
       assert Bluesky.facets("Just words.", &resolve/1) == []
     end
   end
+
+  describe "card_index/2" do
+    test "is the post that holds the card's link" do
+      thread = ["One.", "See https://example.com/a here.", "Three."]
+      assert Bluesky.card_index(thread, "https://example.com/a") == 1
+    end
+
+    test "is the last post when the link was left out of the text" do
+      assert Bluesky.card_index(["One.", "Two."], "https://example.com/a") == 1
+      assert Bluesky.card_index([], "https://example.com/a") == 0
+    end
+  end
+
+  describe "handles/1" do
+    test "lists each handle a post mentions once" do
+      assert Bluesky.handles("@a.example and @b.example, then @a.example again") ==
+               ["a.example", "b.example"]
+    end
+  end
+
+  describe "segments/2" do
+    test "splits a post into its facets and the plain text around them" do
+      resolve = fn "friend.example" -> "did:plc:friend" end
+
+      assert Bluesky.segments("Café, @friend.example: https://bf.lol. #elixir", resolve) == [
+               "Café, ",
+               {:mention, "@friend.example"},
+               ": ",
+               {:link, "https://bf.lol"},
+               ". ",
+               {:tag, "#elixir"}
+             ]
+    end
+
+    test "leaves a mention that doesn't resolve plain" do
+      assert Bluesky.segments("Hi @nobody.example", fn _ -> nil end) == ["Hi @nobody.example"]
+    end
+  end
 end

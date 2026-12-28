@@ -385,7 +385,8 @@
   <body class="bg-base-100 relative min-h-screen transition-colors duration-300">
     <.sparkle_background />
     <.robot_background />
-    <div class="relative z-10">
+    <%!-- Above the footer (z-10), so bars fixed to the bottom of a page stay in front of it --%>
+    <div class="relative z-20">
       {@inner_content}
     </div>
     <.site_footer />

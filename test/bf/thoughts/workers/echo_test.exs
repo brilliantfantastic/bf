@@ -158,6 +158,22 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
              }
     end
 
+    test "puts a link card on the post that holds its link, as the review shows it" do
+      stub_bluesky(:ok)
+
+      echo =
+        echo_fixture(%{
+          body: "See https://example.com/post for more.\n---\nAnd another thing.",
+          link_card: %{url: "https://example.com/post", title: "A post"}
+        })
+
+      assert run(echo) == :ok
+      assert_received {:apply_writes, %{"writes" => [%{"value" => first}, %{"value" => second}]}}
+
+      assert first["embed"]["external"]["uri"] == "https://example.com/post"
+      refute Map.has_key?(second, "embed")
+    end
+
     test "saves its posts before sending, and waits for another try after an unclear result" do
       stub_bluesky(500)
       echo = echo_fixture(%{body: "Hello."})

@@ -24,7 +24,8 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread do
 
     * `:did` and `:handle`: the account's (required)
     * `:resolve_handle`: a handle's DID, or `nil`, for mentions (required)
-    * `:embed`: the last post's embed, such as a link card
+    * `:embed`: an embed, such as a link card
+    * `:embed_index`: which post (from 0) gets the embed (default the last)
     * `:time`: when the first post was written (default now)
   """
   @spec build([String.t()], keyword()) :: [map()]
@@ -37,7 +38,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread do
 
     # A Thought that's only a link card still makes one post.
     texts = if texts == [], do: [""], else: texts
-    last = length(texts) - 1
+    embed_index = Keyword.get(opts, :embed_index) || length(texts) - 1
     keys = Tid.generate(length(texts), time)
 
     texts
@@ -53,7 +54,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread do
         }
         |> put_unless_empty("facets", Text.Bluesky.facets(text, resolve_handle))
         |> put_unless_empty("reply", reply(parts))
-        |> put_unless_empty("embed", if(index == last, do: embed))
+        |> put_unless_empty("embed", if(index == embed_index, do: embed))
 
       part = %{
         key: key,

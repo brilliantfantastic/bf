@@ -65,6 +65,16 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.ThreadTest do
            }
   end
 
+  test "build/2 puts the embed on the post :embed_index names" do
+    embed = Thread.external_embed(%LinkCard{url: "https://example.com"}, nil)
+    opts = Keyword.merge(@opts, embed: embed, embed_index: 0)
+
+    [first, last] = Thread.build(["One https://example.com.", "Two."], opts)
+
+    assert first.record["embed"] == embed
+    refute Map.has_key?(last.record, "embed")
+  end
+
   test "build/2 still makes one post when the text is only the card's link" do
     embed = Thread.external_embed(%LinkCard{url: "https://example.com"}, nil)
 
