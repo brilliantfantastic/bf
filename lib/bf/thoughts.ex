@@ -391,14 +391,13 @@ defmodule BrilliantFantastic.Thoughts do
   defp not_deleted, do: where(Thought, [t], is_nil(t.deleted_at))
 
   defp in_admin do
-    from t in Thought,
-      as: :thought,
-      where:
-        is_nil(t.deleted_at) or
-          exists(
-            from e in Echo,
-              where: e.thought_id == parent_as(:thought).id and e.state != :deleted
-          )
+    echoes_left =
+      Echo
+      |> where([e], e.thought_id == parent_as(:thought).id)
+      |> where([e], e.state != :deleted)
+
+    from(t in Thought, as: :thought)
+    |> where([t], is_nil(t.deleted_at) or exists(subquery(echoes_left)))
   end
 
   defp preloads do
