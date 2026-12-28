@@ -1,0 +1,9 @@
+# robots.txt for media.bf.lol, the Tigris bucket for Thoughts' photos and
+# videos. Upload it with the command in AGENTS.md ("Media bucket").
+#
+# The files stay crawlable, so they can show up in image search next to the
+# bf.lol pages that use them. The bucket root is a private listing that
+# answers 403, so it's kept out instead of being reported as an error.
+User-agent: *
+Disallow: /$
+Allow: /

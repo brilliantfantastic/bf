@@ -12,6 +12,20 @@ To add new background photos to the hero or Meet Jamie sections:
 
 Run `mix help bf.process_photos` for available flags (`--force`, `--quality`, `--widths`, `--source`).
 
+## Media bucket
+
+Thoughts' photos and videos are served from the public Tigris bucket `media.bf.lol` (see `BrilliantFantastic.Media`). Its `robots.txt` lives in `priv/media/robots.txt`. It keeps the media files crawlable but blocks the bucket root, which is a private listing that answers 403.
+
+After changing it, upload it with the Tigris CLI:
+
+1. Sign in: `tigris login`
+2. Select the bf organization, which owns the bucket: `tigris orgs list`, then pick it
+3. Upload:
+
+       tigris cp priv/media/robots.txt t3://media.bf.lol/robots.txt --access public --cache-control 'public, max-age=3600'
+
+4. Check it's served: `curl -i https://media.bf.lol/robots.txt` should answer 200 with the file
+
 ## Project guidelines
 
 - Use `mix precommit` alias when you are done with all changes and fix any pending issues
