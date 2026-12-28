@@ -1,6 +1,6 @@
 defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   @moduledoc """
-  Placeholder for writing thoughts. Requires sign-in.
+  The admin home for Thoughts, linking to the composer. Requires sign-in.
   """
   use BrilliantFantasticWeb, :live_view
 
@@ -15,7 +15,12 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
     <Layouts.app flash={@flash} current_scope={@current_scope}>
       <.header>
         Thoughts
-        <:subtitle>Writing thoughts will happen here.</:subtitle>
+        <:subtitle>Write one, review it, and send it out.</:subtitle>
+        <:actions>
+          <.link id="new-thought" navigate={~p"/admin/thoughts/new"} class="btn btn-primary">
+            <.icon name="hero-pencil-square" class="size-4" /> New Thought
+          </.link>
+        </:actions>
       </.header>
     </Layouts.app>
     """

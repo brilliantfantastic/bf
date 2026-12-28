@@ -19,6 +19,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   use BrilliantFantasticWeb, :html
 
   alias BrilliantFantastic.Media
+  alias BrilliantFantastic.Thoughts.Text
 
   @doc """
   Renders each view in a wrapper that CSS shows or hides. Billboard and
@@ -685,17 +686,8 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
 
   # A Thought's text to show. When the text ends with the link its card
   # previews, the card stands in for that link.
-  defp text(%{link_card: %{url: card_url}, body: body}) do
-    case body |> String.trim_trailing() |> linkify() |> Enum.reverse() do
-      [{:link, url} | rest] ->
-        if site(url) == site(card_url),
-          do: rest |> Enum.reverse() |> join_parts() |> String.trim_trailing(),
-          else: body
-
-      _ ->
-        body
-    end
-  end
+  defp text(%{link_card: %{url: card_url}, body: body}),
+    do: Text.without_card_link(body, card_url)
 
   defp text(%{body: body}), do: body
 
@@ -707,16 +699,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
     end)
   end
 
-  defp join_parts(parts) do
-    Enum.map_join(parts, fn
-      {:link, url} -> url
-      text -> text
-    end)
-  end
-
-  # A link's site, as people would say it: youtube.com, open.spotify.com.
-  defp site(url),
-    do: url |> URI.parse() |> Map.get(:host, "") |> String.replace(~r/^(www|m)\./, "")
+  defp site(url), do: Text.site(url)
 
   # Links off the site open in a new tab. Links to bf.lol stay in this one.
   defp link_attrs(url) do
@@ -742,15 +725,8 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   defp loaded(%Ecto.Association.NotLoaded{}), do: nil
   defp loaded(value), do: value
 
-  defp paragraphs(body), do: String.split(body, ~r/\n\s*\n/, trim: true)
-
-  defp linkify(text) do
-    ~r{https?://[^\s]+}
-    |> Regex.split(text, include_captures: true, trim: true)
-    |> Enum.map(fn part ->
-      if String.starts_with?(part, ["http://", "https://"]), do: {:link, part}, else: part
-    end)
-  end
+  defp paragraphs(body), do: Text.paragraphs(body)
+  defp linkify(text), do: Text.linkify(text)
 
   defp day(at), do: Calendar.strftime(at, "%b %-d, %Y")
   defp time(at), do: Calendar.strftime(at, "%-I:%M %p")

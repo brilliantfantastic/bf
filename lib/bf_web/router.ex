@@ -90,6 +90,7 @@ defmodule BrilliantFantasticWeb.Router do
     live_session :admin,
       on_mount: [{BrilliantFantasticWeb.UserAuth, :require_authenticated}] do
       live "/thoughts", Admin.ThoughtsLive, :index
+      live "/thoughts/new", Admin.ThoughtComposerLive, :new
       live "/connections", Admin.ConnectionsLive, :index
     end
 
