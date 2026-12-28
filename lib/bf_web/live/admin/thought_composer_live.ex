@@ -211,21 +211,25 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       |> Enum.reject(&Map.has_key?(socket.assigns.handles, &1))
 
     if "bluesky" in socket.assigns.on and handles != [] do
-      start_async(socket, :handles, fn ->
-        handles
-        |> Task.async_stream(&{&1, Connections.resolve_bluesky_handle(&1)},
-          timeout: :infinity,
-          ordered: false
-        )
-        |> Enum.flat_map(fn
-          {:ok, {handle, {:ok, did}}} -> [{handle, did}]
-          _failed -> []
-        end)
-        |> Map.new()
-      end)
+      start_async(socket, :handles, fn -> lookup_handles(handles) end)
     else
       socket
     end
+  end
+
+  # Each handle's DID, or nil for no such account, looked up at once. A
+  # handle whose lookup failed is left out.
+  defp lookup_handles(handles) do
+    handles
+    |> Task.async_stream(&{&1, Connections.resolve_bluesky_handle(&1)},
+      timeout: :infinity,
+      ordered: false
+    )
+    |> Enum.flat_map(fn
+      {:ok, {handle, {:ok, did}}} -> [{handle, did}]
+      _failed -> []
+    end)
+    |> Map.new()
   end
 
   defp card_attrs(nil), do: nil
