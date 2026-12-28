@@ -40,7 +40,7 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
       {:ok, view, _html} = live(conn, ~p"/thoughts/#{second.number}")
       assert has_element?(view, "#thought-logbook .logbook-entry.is-current")
       assert has_element?(view, "#thought-logbook a[href='/thoughts/#{first.number}']")
-      assert has_element?(view, "#thought-logbook a.thought-echo")
+      assert has_element?(view, "#thought-logbook a.thought-echo", "Bluesky")
     end
 
     test "renders a Thought's photos with alt text", %{conn: conn} do

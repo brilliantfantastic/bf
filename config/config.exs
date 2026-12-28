@@ -55,6 +55,10 @@ config :bf, :bluesky,
   handle: "bf.lol",
   service: "https://bsky.social"
 
+# What sends each platform's Echoes (see BrilliantFantastic.Thoughts.Publisher).
+# LinkedIn has none until BF-212, so its Echoes wait. Dev only logs them.
+config :bf, :publishers, %{"bluesky" => BrilliantFantastic.Thoughts.Publishers.Bluesky}
+
 # Configure the endpoint
 config :bf, BrilliantFantasticWeb.Endpoint,
   url: [host: "localhost"],

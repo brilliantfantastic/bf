@@ -11,6 +11,10 @@ config :bf, BrilliantFantastic.Repo,
   show_sensitive_data_on_connection_error: true,
   pool_size: 10
 
+# Log Echoes instead of sending them. To try a real Bluesky account, use
+# BrilliantFantastic.Thoughts.Publishers.Bluesky here.
+config :bf, :publishers, %{"bluesky" => BrilliantFantastic.Thoughts.Publishers.Log}
+
 # For development, we disable any cache and enable
 # debugging and code reloading.
 #

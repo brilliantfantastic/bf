@@ -3,7 +3,9 @@ defmodule BrilliantFantastic.Thoughts.EchoPart do
   One post of an Echo. A Bluesky thread is one Echo with a part per post:
   `key` is the post's record key (a TID), chosen before sending so a retry
   can check whether it already went out; `uri` is its AT URI and `url`
-  where people see it.
+  where people see it. `record` is the post exactly as it's sent and `cid`
+  its content ID, both saved before sending so a retry sends the same
+  request.
   """
   use Ecto.Schema
 
@@ -14,11 +16,13 @@ defmodule BrilliantFantastic.Thoughts.EchoPart do
     field :key, :string
     field :uri, :string
     field :url, :string
+    field :cid, :string
+    field :record, :map
   end
 
   def changeset(part, attrs) do
     part
-    |> cast(attrs, [:key, :uri, :url])
+    |> cast(attrs, [:key, :uri, :url, :cid, :record])
     |> validate_required([:key])
   end
 end

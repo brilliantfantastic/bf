@@ -6,6 +6,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLiveTest do
   import BrilliantFantastic.ConnectionsFixtures
   import BrilliantFantastic.ThoughtsFixtures
 
+  alias BrilliantFantastic.Connections.AtProto
   alias BrilliantFantastic.Media.Tigris
   alias BrilliantFantastic.Thoughts
   alias BrilliantFantastic.Thoughts.{LinkPreview, Workers}
@@ -127,6 +128,78 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLiveTest do
       assert thought.link_card.title == "Example post"
       assert String.starts_with?(thought.link_card.image_key, "thoughts/cards/")
       assert length(all_enqueued(worker: Workers.Echo)) == 2
+    end
+
+    test "the review marks links, hashtags and mentions as Bluesky will", %{conn: conn} do
+      bluesky_connection_fixture()
+      stub_link_preview()
+
+      Req.Test.stub(AtProto, fn conn ->
+        assert conn.request_path == "/xrpc/com.atproto.identity.resolveHandle"
+
+        case conn.query_params["handle"] do
+          "friend.example" -> Req.Test.json(conn, %{"did" => "did:plc:friend"})
+          _ -> conn |> Plug.Conn.put_status(400) |> Req.Test.json(%{"error" => "InvalidRequest"})
+        end
+      end)
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new")
+
+      lv
+      |> form("#thought-form",
+        thought: %{body: "Hi @friend.example and @nobody.example, see https://bf.lol. #elixir"}
+      )
+      |> render_change()
+
+      lv |> form("#thought-form") |> render_submit()
+      render_async(lv)
+
+      marked = ~s|#review-bluesky-1 span.bsky-mark|
+      assert has_element?(lv, marked, "@friend.example")
+      refute has_element?(lv, ~s|#review-bluesky-1 span.bsky-mark-missing|, "@friend.example")
+      assert has_element?(lv, ~s|#review-bluesky-1 span.bsky-mark-missing|, "@nobody.example")
+      assert has_element?(lv, marked, "#elixir")
+      assert has_element?(lv, marked, "https://bf.lol")
+      refute has_element?(lv, marked, "https://bf.lol.")
+    end
+
+    test "the Bluesky thread shows under its switch, with handles and the card's post called out",
+         %{conn: conn} do
+      bluesky_connection_fixture()
+      stub_link_preview()
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new")
+
+      lv
+      |> form("#thought-form",
+        thought: %{
+          body: "Hi @someone.example\n---\nRead https://example.com/post today.\n---\nThe end."
+        }
+      )
+      |> render_change()
+
+      render_async(lv)
+
+      assert has_element?(
+               lv,
+               "#platform-bluesky #bluesky-split-1 span.bsky-mark",
+               "@someone.example"
+             )
+
+      assert has_element?(lv, "#bluesky-split-2 #bluesky-split-card")
+      refute has_element?(lv, "#bluesky-split-3 #bluesky-split-card")
+    end
+
+    test "each place in the review folds away under its header", %{conn: conn} do
+      bluesky_connection_fixture()
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new")
+
+      lv |> form("#thought-form", thought: %{body: "Hello."}) |> render_change()
+      lv |> form("#thought-form") |> render_submit()
+
+      for section <- ~w(review-bluesky review-site) do
+        assert has_element?(lv, ~s|##{section}-toggle[aria-expanded="true"]|)
+        assert has_element?(lv, ~s|##{section}-toggle[aria-controls="#{section}-body"]|)
+      end
     end
   end
 

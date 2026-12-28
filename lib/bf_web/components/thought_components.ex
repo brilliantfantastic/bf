@@ -18,7 +18,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   """
   use BrilliantFantasticWeb, :html
 
-  alias BrilliantFantastic.Media
+  alias BrilliantFantastic.{Media, Thoughts}
   alias BrilliantFantastic.Thoughts.Text
 
   @doc """
@@ -618,7 +618,8 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   defp echo_links(assigns) do
     ~H"""
     <a :for={echo <- @t.echoes} href={echo.url} class="thought-echo" {link_attrs(echo.url)}>
-      {echo.platform} <span aria-hidden="true">&#8599;</span> <.new_tab_note url={echo.url} />
+      {Thoughts.platform_name(echo.platform)} <span aria-hidden="true">&#8599;</span>
+      <.new_tab_note url={echo.url} />
     </a>
     """
   end

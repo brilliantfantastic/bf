@@ -11,7 +11,7 @@ defmodule BrilliantFantastic.Connections do
 
   require Logger
 
-  alias BrilliantFantastic.Connections.{Bluesky, Connection, LinkedIn}
+  alias BrilliantFantastic.Connections.{AtProto, Connection, LinkedIn}
   alias BrilliantFantastic.Repo
 
   # Renew the Bluesky access token when it has less than this left.
@@ -74,7 +74,7 @@ defmodule BrilliantFantastic.Connections do
   end
 
   defp revoke(%Connection{platform: :bluesky, credentials: %{} = credentials}) do
-    case Bluesky.delete_session(credentials["service"], credentials["refresh_jwt"]) do
+    case AtProto.delete_session(credentials["service"], credentials["refresh_jwt"]) do
       :ok -> :ok
       {:error, reason} -> Logger.warning("Couldn't end the Bluesky session: #{inspect(reason)}")
     end
@@ -93,7 +93,7 @@ defmodule BrilliantFantastic.Connections do
 
     if configured?(:bluesky) do
       with {:ok, session} <-
-             Bluesky.create_session(config[:service], config[:handle], config[:app_password]) do
+             AtProto.create_session(config[:service], config[:handle], config[:app_password]) do
         save_bluesky(session)
       end
     else
@@ -123,7 +123,7 @@ defmodule BrilliantFantastic.Connections do
   end
 
   defp refresh_bluesky(credentials) do
-    case Bluesky.refresh_session(credentials["service"], credentials["refresh_jwt"]) do
+    case AtProto.refresh_session(credentials["service"], credentials["refresh_jwt"]) do
       {:ok, session} -> save_bluesky(session)
       {:error, :unauthorized} -> sign_in_again()
       {:error, reason} -> {:error, reason}
@@ -144,7 +144,7 @@ defmodule BrilliantFantastic.Connections do
   end
 
   defp fresh?(jwt, now) when is_binary(jwt) do
-    case Bluesky.expires_at(jwt) do
+    case AtProto.expires_at(jwt) do
       nil -> false
       expires_at -> DateTime.diff(expires_at, now) > @refresh_margin_seconds
     end
@@ -159,6 +159,19 @@ defmodule BrilliantFantastic.Connections do
       credentials: Map.take(session, ["service", "access_jwt", "refresh_jwt"]),
       expires_at: nil
     })
+  end
+
+  @doc """
+  The DID of a Bluesky handle, `nil` when no account has it, or an error
+  when the lookup fails. Needs no sign-in.
+  """
+  @spec resolve_bluesky_handle(String.t()) :: {:ok, String.t() | nil} | {:error, term()}
+  def resolve_bluesky_handle(handle) do
+    case AtProto.resolve_handle(bluesky_config()[:service], handle) do
+      {:ok, did} -> {:ok, did}
+      {:error, :not_found} -> {:ok, nil}
+      {:error, reason} -> {:error, reason}
+    end
   end
 
   ## LinkedIn
@@ -191,10 +204,12 @@ defmodule BrilliantFantastic.Connections do
 
   ## Helpers
 
+  # Not logged: Ecto logs the values it writes as they were before they're
+  # encrypted, which would put the tokens in the log.
   defp save(platform, attrs) do
     (get_connection(platform) || %Connection{platform: platform})
     |> Connection.changeset(attrs)
-    |> Repo.insert_or_update()
+    |> Repo.insert_or_update(log: false)
   end
 
   defp bluesky_config, do: Application.get_env(:bf, :bluesky, [])

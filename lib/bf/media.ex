@@ -36,6 +36,18 @@ defmodule BrilliantFantastic.Media do
     end
   end
 
+  @doc "Downloads a media file's bytes from its public address."
+  @spec read(String.t()) :: {:ok, binary()} | {:error, term()}
+  def read(key) do
+    case Req.new(url: url(key), retry: :transient, decode_body: false)
+         |> Req.merge(Application.get_env(:bf, :media_req_options, []))
+         |> Req.get() do
+      {:ok, %Req.Response{status: 200, body: bytes}} -> {:ok, bytes}
+      {:ok, %Req.Response{status: status}} -> {:error, {:http, status}}
+      {:error, exception} -> {:error, exception}
+    end
+  end
+
   defp present?(value), do: is_binary(value) and value != ""
 
   defp base_url, do: Application.fetch_env!(:bf, :media_url)
