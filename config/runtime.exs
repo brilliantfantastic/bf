@@ -23,6 +23,17 @@ end
 config :bf, BrilliantFantasticWeb.Endpoint,
   http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
+# Secrets for the Bluesky and LinkedIn connections (/admin/connections).
+# Read in dev too, so it can connect; when one is missing the page says so
+# instead of connecting. Tests set their own in config/test.exs.
+if config_env() != :test do
+  config :bf, :bluesky, app_password: System.get_env("BLUESKY_APP_PASSWORD")
+
+  config :bf, :linkedin,
+    client_id: System.get_env("LINKEDIN_CLIENT_ID"),
+    client_secret: System.get_env("LINKEDIN_CLIENT_SECRET")
+end
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||

@@ -49,6 +49,12 @@ config :bf, Oban,
   queues: [echoes: 1],
   plugins: [Oban.Plugins.Pruner]
 
+# The Bluesky account Echoes go to. The app password, and the LinkedIn
+# client ID and secret, are secrets: see config/runtime.exs.
+config :bf, :bluesky,
+  handle: "bf.lol",
+  service: "https://bsky.social"
+
 # Configure the endpoint
 config :bf, BrilliantFantasticWeb.Endpoint,
   url: [host: "localhost"],
