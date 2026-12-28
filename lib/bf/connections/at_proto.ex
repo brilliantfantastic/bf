@@ -114,6 +114,26 @@ defmodule BrilliantFantastic.Connections.AtProto do
     |> handle_write()
   end
 
+  @doc """
+  Deletes a record. Deleting one that isn't there succeeds too, so it's
+  safe to try again. Errors are those of `apply_writes/4`.
+  """
+  @spec delete_record(String.t(), String.t(), String.t(), String.t(), String.t()) ::
+          :ok | {:error, term()}
+  def delete_record(service, access_jwt, repo, collection, rkey) do
+    req(service)
+    |> Req.post(
+      url: "/xrpc/com.atproto.repo.deleteRecord",
+      auth: {:bearer, access_jwt},
+      json: %{repo: repo, collection: collection, rkey: rkey}
+    )
+    |> handle_write()
+    |> case do
+      {:ok, _body} -> :ok
+      error -> error
+    end
+  end
+
   @doc "A record, or `{:error, :not_found}` if there's no such record."
   @spec get_record(String.t(), String.t(), String.t(), String.t()) ::
           {:ok, map()} | {:error, :not_found | term()}

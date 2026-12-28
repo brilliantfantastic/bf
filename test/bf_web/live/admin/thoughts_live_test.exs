@@ -135,6 +135,90 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLiveTest do
       assert has_element?(lv, ~s|#echo-#{echo.id}[data-state=published]|)
       assert has_element?(lv, "#echo-#{echo.id}-link")
     end
+
+    test "Delete takes a Thought down and starts deleting its Echoes", %{conn: conn} do
+      thought =
+        thought_fixture(%{
+          echoes: [%{platform: "bluesky", state: :published, url: "https://bsky.app/x"}]
+        })
+
+      [echo] = echoes(thought)
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+
+      lv |> element("#thoughts-#{thought.id}-delete") |> render_click()
+
+      assert Repo.reload!(thought).deleted_at
+      assert_enqueued(worker: Workers.DeleteEcho, args: %{echo_id: echo.id})
+      assert has_element?(lv, ~s|#thoughts-#{thought.id}[data-deleted]|)
+      assert has_element?(lv, "#thoughts-#{thought.id}-deleted")
+      refute has_element?(lv, "#thoughts-#{thought.id}-link")
+      refute has_element?(lv, "#thoughts-#{thought.id}-delete")
+      assert has_element?(lv, ~s|#echo-#{echo.id}[data-state=deleting]|)
+    end
+
+    test "a deleted Thought leaves the list once its Echoes are deleted", %{conn: conn} do
+      thought = thought_fixture(%{echoes: [%{platform: "bluesky", state: :deleting}]})
+      Repo.update!(Ecto.Changeset.change(thought, deleted_at: DateTime.utc_now(:second)))
+      [echo] = echoes(thought)
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+
+      assert has_element?(lv, ~s|#thoughts-#{thought.id}[data-deleted]|)
+
+      echo |> Echo.changeset(%{state: :deleted}) |> Repo.update!() |> Thoughts.broadcast_echo()
+
+      refute has_element?(lv, "#thoughts-#{thought.id}")
+    end
+
+    test "a Thought with no Echoes leaves the list as soon as it's deleted", %{conn: conn} do
+      thought = thought_fixture(%{})
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+
+      lv |> element("#thoughts-#{thought.id}-delete") |> render_click()
+
+      refute has_element?(lv, "#thoughts-#{thought.id}")
+    end
+
+    test "Delete on an Echo deletes just that Echo", %{conn: conn} do
+      thought =
+        thought_fixture(%{
+          echoes: [%{platform: "bluesky", state: :published, url: "https://bsky.app/x"}]
+        })
+
+      [echo] = echoes(thought)
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+
+      lv |> element("#echo-#{echo.id}-delete") |> render_click()
+
+      assert has_element?(lv, ~s|#echo-#{echo.id}[data-state=deleting]|)
+      refute has_element?(lv, "#echo-#{echo.id}-delete")
+      refute Repo.reload!(thought).deleted_at
+      assert_enqueued(worker: Workers.DeleteEcho, args: %{echo_id: echo.id})
+    end
+
+    test "an Echo that couldn't be deleted links to it and can be tried again", %{conn: conn} do
+      thought =
+        thought_fixture(%{
+          echoes: [
+            %{
+              platform: "linkedin",
+              state: :delete_failed,
+              url: "https://www.linkedin.com/posts/x",
+              last_error: "LinkedIn never said which post it is"
+            }
+          ]
+        })
+
+      [echo] = echoes(thought)
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+
+      assert has_element?(lv, ~s|#echo-#{echo.id}-link[href="https://www.linkedin.com/posts/x"]|)
+      assert has_element?(lv, "#echo-#{echo.id} [data-role=error]", "never said")
+
+      lv |> element("#echo-#{echo.id}-delete-again") |> render_click()
+
+      assert has_element?(lv, ~s|#echo-#{echo.id}[data-state=deleting]|)
+      assert_enqueued(worker: Workers.DeleteEcho, args: %{echo_id: echo.id})
+    end
   end
 
   describe "paging" do

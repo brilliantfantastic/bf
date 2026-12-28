@@ -1,7 +1,7 @@
 defmodule BrilliantFantastic.Connections.LinkedIn do
   @moduledoc """
-  LinkedIn's 3-legged OAuth flow, `/userinfo`, and creating posts and the
-  images they show, over Req.
+  LinkedIn's 3-legged OAuth flow, `/userinfo`, and creating and deleting
+  posts and the images they show, over Req.
 
   Self-serve apps get no refresh token: an access token lasts 60 days, then
   an admin signs in again.
@@ -88,6 +88,39 @@ defmodule BrilliantFantastic.Connections.LinkedIn do
     rest_req(access_token)
     |> Req.post(url: "/posts", json: post, retry: false, receive_timeout: @post_timeout)
     |> handle_post()
+  end
+
+  @doc """
+  Deletes a post by its URN. LinkedIn answers the same for a post that's
+  already gone, so it's safe to try again.
+
+  Errors:
+
+    * `:unauthorized`: the token has expired or been revoked
+    * `{:refused, status, body}`: LinkedIn turned it down (a 4xx other
+      than 401, 404 and 429); trying again won't help
+    * anything else: it may work if tried again
+  """
+  @spec delete_post(String.t(), String.t()) :: :ok | {:error, term()}
+  def delete_post(access_token, urn) do
+    case rest_req(access_token)
+         |> Req.delete(
+           url: "/posts/" <> URI.encode_www_form(urn),
+           headers: [x_restli_method: "DELETE"]
+         ) do
+      {:ok, %Req.Response{status: status}} when status in [200, 204, 404, 410] ->
+        :ok
+
+      {:ok, %Req.Response{status: 401}} ->
+        {:error, :unauthorized}
+
+      {:ok, %Req.Response{status: status, body: body}}
+      when status in 400..499 and status != 429 ->
+        {:error, {:refused, status, body}}
+
+      other ->
+        handle_other(other)
+    end
   end
 
   @doc """

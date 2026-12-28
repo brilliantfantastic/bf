@@ -5,7 +5,8 @@ defmodule BrilliantFantastic.Thoughts do
   They're stored in Postgres. The pages are only routed where
   `config :bf, :thoughts_enabled` is true. The reading functions are for
   the public pages, so they leave out deleted Thoughts and Echoes that
-  aren't published. `publish/2` is how the composer saves a new one.
+  aren't published. `publish/2` is how the composer saves a new one, and
+  `delete_thought/1` how an admin takes one down.
   """
   import Ecto.Query
 
@@ -14,6 +15,8 @@ defmodule BrilliantFantastic.Thoughts do
   alias BrilliantFantastic.Thoughts.Workers
 
   @platforms ~w(bluesky linkedin)
+  # Echoes that may be on their platform, or couldn't be deleted from it.
+  @deletable [:published, :uncertain, :delete_failed]
   @platform_names %{"bluesky" => "Bluesky", "linkedin" => "LinkedIn"}
 
   @doc "Whether the Thoughts pages are on."
@@ -161,13 +164,94 @@ defmodule BrilliantFantastic.Thoughts do
     end)
   end
 
+  ## Deleting
+
+  @doc """
+  Deletes a Thought: it's marked deleted, so it leaves the stream, the
+  home page, the feed and the sitemap at once, and its page answers 410.
+  Its number is never used again. Its follow-ups stay up, no longer
+  following it. Each of its Echoes not deleted already is `deleting`, with
+  a `Workers.DeleteEcho` job to take it off its platform. All in one
+  transaction.
+  """
+  @spec delete_thought(Thought.t()) ::
+          {:ok, Thought.t()} | {:error, :already_deleted | Ecto.Changeset.t()}
+  def delete_thought(%Thought{deleted_at: nil} = thought) do
+    thought = Repo.preload(thought, :echoes, force: true)
+
+    Repo.transact(fn ->
+      with {:ok, deleted} <-
+             thought
+             |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second))
+             |> Repo.update(),
+           {_count, _rows} <-
+             Repo.update_all(where(Thought, follows_id: ^thought.id), set: [follows_id: nil]),
+           {:ok, echoes} <- delete_echoes(Enum.reject(thought.echoes, &(&1.state == :deleted))) do
+        {:ok, {deleted, echoes}}
+      end
+    end)
+    |> case do
+      {:ok, {deleted, echoes}} ->
+        Enum.each(echoes, &broadcast_echo/1)
+        {:ok, deleted}
+
+      error ->
+        error
+    end
+  end
+
+  def delete_thought(%Thought{}), do: {:error, :already_deleted}
+
+  @doc """
+  Deletes one Echo from its platform while its Thought stays: it's
+  `deleting`, with a `Workers.DeleteEcho` job. An Echo that couldn't be
+  deleted before can be tried again this way.
+  """
+  @spec delete_echo(Echo.t()) :: {:ok, Echo.t()} | {:error, :not_deletable}
+  def delete_echo(%Echo{state: state} = echo) when state in @deletable do
+    case Repo.transact(fn -> start_deleting(echo) end) do
+      {:ok, echo} -> {:ok, broadcast_echo(echo)}
+      error -> error
+    end
+  end
+
+  def delete_echo(%Echo{}), do: {:error, :not_deletable}
+
+  @doc """
+  Whether a Thought with this number was deleted. Its page answers 410
+  rather than 404.
+  """
+  @spec deleted?(integer()) :: boolean()
+  def deleted?(number) do
+    Repo.exists?(from t in Thought, where: t.number == ^number and not is_nil(t.deleted_at))
+  end
+
+  defp delete_echoes(echoes) do
+    Enum.reduce_while(echoes, {:ok, []}, fn echo, {:ok, deleting} ->
+      case start_deleting(echo) do
+        {:ok, echo} -> {:cont, {:ok, deleting ++ [echo]}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp start_deleting(echo) do
+    with {:ok, echo} <-
+           echo |> Echo.changeset(%{state: :deleting, last_error: nil}) |> Repo.update(),
+         {:ok, _job} <- Oban.insert(Workers.DeleteEcho.new_for(echo.id)) do
+      {:ok, echo}
+    end
+  end
+
   ## Echoes in the admin
 
   @echoes_topic "echoes"
 
   @doc """
-  Thoughts that aren't deleted, newest first, with all their Echoes
-  whatever their state, for the admin.
+  Thoughts newest first, with all their Echoes whatever their state, for
+  the admin. A deleted Thought stays until every one of its Echoes is
+  `deleted`, so one that couldn't be deleted is still there to remove by
+  hand.
 
   ## Options
 
@@ -177,7 +261,7 @@ defmodule BrilliantFantastic.Thoughts do
   @spec list_with_echoes(keyword()) :: [Thought.t()]
   def list_with_echoes(opts \\ []) do
     query =
-      not_deleted()
+      in_admin()
       |> order_by(desc: :number)
       |> preload(echoes: ^order_by(Echo, :platform))
 
@@ -201,6 +285,14 @@ defmodule BrilliantFantastic.Thoughts do
   def get_with_echoes(id) do
     Thought |> Repo.get(id) |> Repo.preload(echoes: order_by(Echo, :platform))
   end
+
+  @doc """
+  Whether the admin still lists this Thought, with its Echoes preloaded:
+  see `list_with_echoes/1`.
+  """
+  @spec in_admin?(Thought.t()) :: boolean()
+  def in_admin?(%Thought{deleted_at: nil}), do: true
+  def in_admin?(%Thought{echoes: echoes}), do: Enum.any?(echoes, &(&1.state != :deleted))
 
   @doc "Finds an Echo by id. Raises if there's none."
   @spec get_echo!(integer()) :: Echo.t()
@@ -297,6 +389,17 @@ defmodule BrilliantFantastic.Thoughts do
   end
 
   defp not_deleted, do: where(Thought, [t], is_nil(t.deleted_at))
+
+  defp in_admin do
+    from t in Thought,
+      as: :thought,
+      where:
+        is_nil(t.deleted_at) or
+          exists(
+            from e in Echo,
+              where: e.thought_id == parent_as(:thought).id and e.state != :deleted
+          )
+  end
 
   defp preloads do
     [

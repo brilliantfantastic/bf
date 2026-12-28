@@ -22,6 +22,11 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
   `Text.LinkedIn.commentary/2`). A link card becomes an article, its image
   converted to JPEG (LinkedIn doesn't take WebP) and uploaded as the
   thumbnail.
+
+  Deleting an Echo deletes its post by the URN saved in `platform_id`.
+  One with no URN but a saved post may be on LinkedIn under a name we
+  don't know, so an admin removes it by hand; one with neither was never
+  sent.
   """
   @behaviour BrilliantFantastic.Thoughts.Publisher
 
@@ -49,6 +54,31 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
       send_post(echo, post, connection)
     end
   end
+
+  @impl true
+  def delete(%Echo{platform_id: "urn:li:" <> _ = urn}) do
+    with {:ok, connection} <- Connections.linkedin_session() do
+      case LinkedIn.delete_post(connection.credentials["access_token"], urn) do
+        :ok ->
+          :ok
+
+        {:error, :unauthorized} ->
+          {:error, :reconnect_needed}
+
+        {:error, {:refused, status, body}} ->
+          {:error, {:refused, "LinkedIn refused to delete it (#{status}): #{message(body)}"}}
+
+        {:error, reason} ->
+          {:error, "Couldn't delete it from LinkedIn: #{describe(reason)}"}
+      end
+    end
+  end
+
+  def delete(%Echo{parts: [_ | _]}) do
+    {:error, {:refused, "LinkedIn never said which post it is, so it can't be deleted from here"}}
+  end
+
+  def delete(%Echo{}), do: :ok
 
   @doc false
   # The post as LinkedIn's Posts API takes it.

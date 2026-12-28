@@ -110,6 +110,12 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
       assert has_element?(view, "#thought-logbook a.link-card:not([target])")
     end
 
+    test "answers 410 for a deleted Thought", %{conn: conn} do
+      {:ok, _deleted} = 5 |> Thoughts.get_by_number() |> Thoughts.delete_thought()
+
+      assert_error_sent 410, fn -> get(conn, ~p"/thoughts/5") end
+    end
+
     test "redirects to the stream for a missing Thought", %{conn: conn} do
       assert {:error, {:live_redirect, %{to: "/thoughts"}}} = live(conn, ~p"/thoughts/9999")
       assert {:error, {:live_redirect, %{to: "/thoughts"}}} = live(conn, ~p"/thoughts/nope")

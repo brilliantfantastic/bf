@@ -4,15 +4,22 @@ defmodule BrilliantFantasticWeb.ThoughtLive.Show do
   import BrilliantFantasticWeb.ThoughtComponents
 
   alias BrilliantFantastic.Thoughts
+  alias BrilliantFantasticWeb.ThoughtLive.GoneError
 
   def mount(_params, _session, socket) do
     {:ok, socket}
   end
 
+  # A deleted Thought's page answers 410. Raised on a live navigation, the
+  # error makes the browser load the page again, which gets the 410 too.
   def handle_params(%{"number" => number}, _uri, socket) do
     case Integer.parse(number) do
-      {number, ""} -> assign_thought(socket, Thoughts.get_by_number(number))
-      _ -> assign_thought(socket, nil)
+      {number, ""} ->
+        if Thoughts.deleted?(number), do: raise(GoneError)
+        assign_thought(socket, Thoughts.get_by_number(number))
+
+      _ ->
+        assign_thought(socket, nil)
     end
   end
 

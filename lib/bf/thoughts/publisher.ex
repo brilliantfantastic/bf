@@ -1,8 +1,9 @@
 defmodule BrilliantFantastic.Thoughts.Publisher do
   @moduledoc """
-  Sends an Echo to its platform. `BrilliantFantastic.Thoughts.Workers.Echo`
-  calls one per platform, as `config :bf, :publishers` names them, and
-  keeps the Echo's state.
+  Sends an Echo to its platform, and deletes it from there.
+  `BrilliantFantastic.Thoughts.Workers.Echo` and `Workers.DeleteEcho` call
+  one per platform, as `config :bf, :publishers` names them, and keep the
+  Echo's state.
 
   `publish/1` returns:
 
@@ -15,6 +16,12 @@ defmodule BrilliantFantastic.Thoughts.Publisher do
     * `{:error, {:uncertain, message}}`: it may or may not be on the
       platform, and there's no way to check; an admin decides
     * `{:error, message}`: it failed and is worth trying again
+
+  `delete/1` returns `:ok` once nothing of the Echo is left on the
+  platform, including when nothing was ever sent. Its errors are
+  `:reconnect_needed`, `{:refused, message}` (it can't be deleted from
+  here, so an admin removes it by hand) and `message` (worth trying
+  again).
   """
 
   alias BrilliantFantastic.Thoughts.Echo
@@ -26,6 +33,12 @@ defmodule BrilliantFantastic.Thoughts.Publisher do
 
   @doc "Sends the Echo, with its Thought preloaded."
   @callback publish(Echo.t()) :: result()
+
+  @type delete_result ::
+          :ok | {:error, :reconnect_needed | {:refused, String.t()} | String.t()}
+
+  @doc "Deletes the Echo from its platform."
+  @callback delete(Echo.t()) :: delete_result()
 
   @doc "The configured publishers, by platform."
   @spec publishers() :: %{String.t() => module()}
