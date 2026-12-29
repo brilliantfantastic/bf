@@ -16,12 +16,12 @@ defmodule BrilliantFantastic.Media do
   @doc """
   The options `BrilliantFantastic.Media.Bucket` needs to upload to a
   bucket: `:media`, the public one served at `media_url`, or
-  `:originals`, the private one that keeps photos as they were uploaded.
+  `:uploads`, the private one that keeps photos as they were uploaded.
   The bucket names and endpoint are from config, and the Tigris access key
   from `config :bf, :media_credentials` (secrets, set in
   `config/runtime.exs`). `{:error, :not_configured}` when the key isn't set.
   """
-  @spec bucket_options(:media | :originals) :: {:ok, keyword()} | {:error, :not_configured}
+  @spec bucket_options(:media | :uploads) :: {:ok, keyword()} | {:error, :not_configured}
   def bucket_options(bucket \\ :media) do
     credentials = Application.get_env(:bf, :media_credentials, [])
 
@@ -51,7 +51,7 @@ defmodule BrilliantFantastic.Media do
   end
 
   defp bucket_name(:media), do: Application.fetch_env!(:bf, :media_bucket)
-  defp bucket_name(:originals), do: Application.fetch_env!(:bf, :media_originals_bucket)
+  defp bucket_name(:uploads), do: Application.fetch_env!(:bf, :media_uploads_bucket)
 
   defp present?(value), do: is_binary(value) and value != ""
 

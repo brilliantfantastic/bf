@@ -34,8 +34,7 @@ if config_env() != :test do
     client_secret: System.get_env("LINKEDIN_CLIENT_SECRET")
 
   # The Tigris access key for the media buckets, used to store photos and
-  # copy link card images. Without it, photos can't be uploaded and link
-  # cards are saved without an image.
+  # copy link card images.
   config :bf, :media_credentials,
     access_key_id: System.get_env("TIGRIS_ACCESS_KEY_ID"),
     secret_access_key: System.get_env("TIGRIS_SECRET_ACCESS_KEY")

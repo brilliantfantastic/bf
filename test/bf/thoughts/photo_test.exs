@@ -93,7 +93,7 @@ defmodule BrilliantFantastic.Thoughts.PhotoTest do
       assert [uuid, "jpg"] = String.split(name, ".")
       assert {:ok, _} = Ecto.UUID.cast(uuid)
 
-      assert_received {:put, "/bf-originals/thoughts/photos/" <> original_name, ^original}
+      assert_received {:put, "/uploads/thoughts/photos/" <> original_name, ^original}
       assert original_name == "#{uuid}/original.jpg"
 
       assert_received {:put, "/media.bf.lol/" <> ^key, public}

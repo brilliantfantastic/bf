@@ -10,7 +10,7 @@ defmodule BrilliantFantastic.Thoughts.Photo do
   metadata.
 
   `store/1` processes a photo, then puts the untouched original in the
-  private originals bucket and the processed JPEG in the public media
+  private uploads bucket and the processed JPEG in the public media
   bucket (see `BrilliantFantastic.Media`). Both are keyed by one new
   UUID, so a key never changes:
 
@@ -57,9 +57,9 @@ defmodule BrilliantFantastic.Thoughts.Photo do
     id = Ecto.UUID.generate()
 
     with {:ok, photo} <- process(bytes),
-         {:ok, originals} <- Media.bucket_options(:originals),
+         {:ok, uploads} <- Media.bucket_options(:uploads),
          {:ok, media} <- Media.bucket_options(:media),
-         :ok <- Bucket.put("thoughts/photos/#{id}/original.jpg", bytes, "image/jpeg", originals),
+         :ok <- Bucket.put("thoughts/photos/#{id}/original.jpg", bytes, "image/jpeg", uploads),
          key = "thoughts/photos/#{id}.jpg",
          :ok <- Bucket.put(key, photo.jpeg, "image/jpeg", media) do
       {:ok, %{key: key, width: photo.width, height: photo.height}}

@@ -39,7 +39,7 @@ config :bf,
   media_url: "https://media.bf.lol",
   media_bucket: "media.bf.lol",
   # Private: the untouched photos an admin uploads, never served.
-  media_originals_bucket: "bf-originals",
+  media_uploads_bucket: "uploads",
   media_endpoint: "https://t3.storage.dev"
 
 # Background jobs. The PG notifier talks over Erlang distribution instead of
