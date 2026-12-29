@@ -1,4 +1,4 @@
-defmodule BrilliantFantastic.Thoughts.Workers.DailyCheckTest do
+defmodule BrilliantFantastic.Thoughts.Workers.ConnectionCheckTest do
   use BrilliantFantastic.DataCase, async: true
   use Oban.Testing, repo: BrilliantFantastic.Repo
 
@@ -13,7 +13,7 @@ defmodule BrilliantFantastic.Thoughts.Workers.DailyCheckTest do
   alias BrilliantFantastic.Thoughts
   alias BrilliantFantastic.Thoughts.{Echo, Workers}
 
-  defp run, do: perform_job(Workers.DailyCheck, %{})
+  defp run, do: perform_job(Workers.ConnectionCheck, %{})
 
   defp echo_fixture(attrs) do
     thought = thought_fixture(%{echoes: [attrs]})
@@ -70,6 +70,20 @@ defmodule BrilliantFantastic.Thoughts.Workers.DailyCheckTest do
       end)
 
       echo = published_bluesky_echo("3aaa")
+
+      assert run() == :ok
+      assert Repo.get!(Echo, echo.id).state == :published
+    end
+
+    test "checks only Echoes from the last 30 days" do
+      stub_bluesky([])
+      echo = published_bluesky_echo("3old")
+
+      echo
+      |> Ecto.Changeset.change(
+        inserted_at: DateTime.add(DateTime.utc_now(), -31, :day) |> DateTime.truncate(:second)
+      )
+      |> Repo.update!()
 
       assert run() == :ok
       assert Repo.get!(Echo, echo.id).state == :published

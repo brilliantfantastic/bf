@@ -1,8 +1,8 @@
 defmodule BrilliantFantastic.Connections.Notifier do
   @moduledoc """
   Emails the admins when a connection needs them: LinkedIn's token is about
-  to expire, or Bluesky can't be signed in to. Sent by the daily check
-  (`BrilliantFantastic.Thoughts.Workers.DailyCheck`).
+  to expire, or Bluesky can't be signed in to. Sent by the connection
+  check (`BrilliantFantastic.Thoughts.Workers.ConnectionCheck`).
   """
   use BrilliantFantasticWeb, :verified_routes
 

@@ -1,10 +1,11 @@
-defmodule BrilliantFantastic.Thoughts.Workers.DailyCheck do
+defmodule BrilliantFantastic.Thoughts.Workers.ConnectionCheck do
   @moduledoc """
   Once a day (see the cron in `config :bf, Oban`):
 
-    * Looks up every published Bluesky Echo by its first post's key, and
-      marks the ones that are gone `removed`. Neither platform tells the
-      site when a post is deleted there.
+    * Looks up each published Bluesky Echo from the last 30 days by its
+      first post's key, and marks the ones that are gone `removed`.
+      Neither platform tells the site when a post is deleted there. Older
+      Echoes aren't checked, so the check doesn't grow with every Thought.
     * Emails the admins from 7 days before the LinkedIn token expires, and
       whenever Bluesky can't be signed in to (see
       `BrilliantFantastic.Connections.Notifier`). It emails every day until
@@ -29,21 +30,26 @@ defmodule BrilliantFantastic.Thoughts.Workers.DailyCheck do
   # Email from this many days before LinkedIn's token expires.
   @warn_days 7
 
+  # Check Bluesky Echoes made in this many days.
+  @lookback_days 30
+
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
     now = DateTime.utc_now()
 
-    check_bluesky_echoes()
+    check_bluesky_echoes(now)
     check_linkedin(now)
     check_bluesky_session(now)
     :ok
   end
 
-  defp check_bluesky_echoes do
+  defp check_bluesky_echoes(now) do
     service = bluesky_service()
+    since = DateTime.add(now, -@lookback_days, :day)
 
     Echo
     |> where(platform: "bluesky", state: :published)
+    |> where([e], e.inserted_at >= ^since)
     |> Repo.all()
     |> Enum.each(&check_echo(&1, service))
   end
