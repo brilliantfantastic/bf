@@ -140,13 +140,14 @@ defmodule BrilliantFantastic.Thoughts do
   once, and creates a `pending` Echo and its `Workers.Echo` job for each
   platform, all in one transaction.
 
-  `attrs` are the Thought's `:body` (required) and `:link_card`, if any.
+  `attrs` are the Thought's `:body` (required), and its `:link_card` and
+  `:images`, if any.
   """
   @spec publish(map(), [String.t()]) :: {:ok, Thought.t()} | {:error, Ecto.Changeset.t()}
   def publish(attrs, platforms) do
     attrs =
       attrs
-      |> Map.take([:body, :link_card])
+      |> Map.take([:body, :link_card, :images])
       |> Map.merge(%{
         number: next_number(),
         published_at: DateTime.utc_now(:second)
