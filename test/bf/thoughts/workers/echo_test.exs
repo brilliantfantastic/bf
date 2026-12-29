@@ -169,6 +169,78 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
              }
     end
 
+    test "puts photos on the first post, with alt text, instead of the link card" do
+      jpeg = Image.new!(40, 30, color: :green) |> Image.write!(:memory, suffix: ".jpg")
+      test = self()
+
+      Req.Test.stub(Media, fn conn ->
+        send(test, {:read, conn.request_path})
+        Plug.Conn.send_resp(conn, 200, jpeg)
+      end)
+
+      stub_bluesky(:ok, %{
+        "/xrpc/com.atproto.repo.uploadBlob" => fn conn ->
+          assert Plug.Conn.get_req_header(conn, "content-type") == ["image/jpeg"]
+          {:ok, ^jpeg, conn} = Plug.Conn.read_body(conn)
+          send(test, :uploaded)
+          Req.Test.json(conn, %{"blob" => %{"$type" => "blob", "size" => byte_size(jpeg)}})
+        end
+      })
+
+      echo =
+        echo_fixture(%{
+          body: "Two views. https://example.com/post\n---\nMore.",
+          link_card: %{url: "https://example.com/post", title: "A post"},
+          images: [
+            %{key: "thoughts/photos/a.jpg", alt: "Hills", width: 40, height: 30},
+            %{key: "thoughts/photos/b.jpg", alt: "Sea"}
+          ]
+        })
+
+      assert run(echo) == :ok
+      assert_received {:apply_writes, %{"writes" => [%{"value" => first}, %{"value" => second}]}}
+
+      assert first["text"] =~ "https://example.com/post"
+      assert [%{"features" => [%{"uri" => "https://example.com/post"}]}] = first["facets"]
+      refute Map.has_key?(second, "embed")
+
+      assert %{"$type" => "app.bsky.embed.images", "images" => [hills, sea]} = first["embed"]
+      assert hills["alt"] == "Hills"
+      assert hills["aspectRatio"] == %{"width" => 40, "height" => 30}
+      assert hills["image"]["$type"] == "blob"
+      assert sea["alt"] == "Sea"
+      refute Map.has_key?(sea, "aspectRatio")
+
+      assert_received {:read, "/thoughts/photos/a.jpg"}
+      assert_received {:read, "/thoughts/photos/b.jpg"}
+    end
+
+    test "after an unclear result, uploads the photos again before sending again" do
+      jpeg = Image.new!(40, 30, color: :green) |> Image.write!(:memory, suffix: ".jpg")
+      Req.Test.stub(Media, &Plug.Conn.send_resp(&1, 200, jpeg))
+      test = self()
+
+      upload = fn conn ->
+        send(test, :uploaded)
+        Req.Test.json(conn, %{"blob" => %{"$type" => "blob", "size" => byte_size(jpeg)}})
+      end
+
+      stub_bluesky(500, %{"/xrpc/com.atproto.repo.uploadBlob" => upload})
+
+      echo =
+        echo_fixture(%{body: "A view.", images: [%{key: "thoughts/photos/a.jpg", alt: "Hills"}]})
+
+      {:error, _message} = run(echo)
+      assert_received :uploaded
+      assert_received {:apply_writes, first_request}
+
+      stub_bluesky(:ok, %{"/xrpc/com.atproto.repo.uploadBlob" => upload})
+      assert run(echo, attempt: 2) == :ok
+
+      assert_received :uploaded
+      assert_received {:apply_writes, ^first_request}
+    end
+
     test "puts a link card on the post that holds its link, as the review shows it" do
       stub_bluesky(:ok)
 

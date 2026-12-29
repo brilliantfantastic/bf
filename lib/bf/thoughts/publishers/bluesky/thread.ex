@@ -96,6 +96,28 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread do
     %{"$type" => "app.bsky.embed.external", "external" => external}
   end
 
+  @doc """
+  Photos as an images embed: each a `{image, blob}` pair of a
+  `BrilliantFantastic.Thoughts.Image` and its uploaded blob, with its alt
+  text, and its aspect ratio when its size is known.
+  """
+  @spec images_embed([{map(), map()}]) :: map()
+  def images_embed(photos) do
+    images =
+      for {image, blob} <- photos do
+        %{"alt" => image.alt || "", "image" => blob}
+        |> put_unless_empty("aspectRatio", aspect_ratio(image))
+      end
+
+    %{"$type" => "app.bsky.embed.images", "images" => images}
+  end
+
+  defp aspect_ratio(%{width: width, height: height})
+       when is_integer(width) and is_integer(height),
+       do: %{"width" => width, "height" => height}
+
+  defp aspect_ratio(_image), do: nil
+
   # The first post is the root; the one just above is the parent.
   defp reply([]), do: nil
 

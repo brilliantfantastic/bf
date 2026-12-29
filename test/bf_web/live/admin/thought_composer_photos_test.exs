@@ -105,6 +105,32 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerPhotosTest do
            ] = thought.images
   end
 
+  test "on Bluesky, the photos go on the first post instead of the link card", %{conn: conn} do
+    Req.Test.stub(BrilliantFantastic.Thoughts.LinkPreview, fn conn ->
+      conn
+      |> Plug.Conn.put_resp_content_type("text/html")
+      |> Plug.Conn.send_resp(200, ~s|<meta property="og:title" content="Example post">|)
+    end)
+
+    {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new")
+    write(lv, "A view. https://example.com/post\n---\nMore.")
+    render_async(lv)
+    assert has_element?(lv, "#bluesky-split-card")
+
+    upload(lv, [{"view.jpg", jpeg()}])
+    [id] = photo_ids(lv)
+    write(lv, "A view. https://example.com/post\n---\nMore.", %{id => "Hills"})
+
+    assert has_element?(lv, "#bluesky-split-1 #bluesky-split-photos", "1 photo")
+    refute has_element?(lv, "#bluesky-split-card")
+
+    lv |> form("#thought-form") |> render_submit()
+
+    assert has_element?(lv, ~s|#review-bluesky-1 #review-bluesky-photos img[alt="Hills"]|)
+    assert has_element?(lv, "#review-bluesky-1", "https://example.com/post")
+    refute has_element?(lv, "#review-bluesky", "Example post")
+  end
+
   test "a photo that can't be read is turned away", %{conn: conn} do
     {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new")
     write(lv, "Oops.")
