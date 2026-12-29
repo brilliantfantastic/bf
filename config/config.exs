@@ -44,12 +44,18 @@ config :bf,
 # Postgres LISTEN/NOTIFY, so it doesn't hold one of the database's few
 # connections. One `echoes` queue sends one Echo at a time. Lifeline runs
 # again a job the site stopped in the middle of (a restart, say), so its
-# Echo is checked instead of staying `sending`.
+# Echo is checked instead of staying `sending`. Cron runs the connection
+# check, of Echoes and connections, daily at 14:00 UTC, morning in the US.
 config :bf, Oban,
   repo: BrilliantFantastic.Repo,
   notifier: Oban.Notifiers.PG,
   queues: [echoes: 1],
-  plugins: [Oban.Plugins.Pruner, {Oban.Plugins.Lifeline, rescue_after: :timer.minutes(10)}]
+  plugins: [
+    Oban.Plugins.Pruner,
+    {Oban.Plugins.Lifeline, rescue_after: :timer.minutes(10)},
+    {Oban.Plugins.Cron,
+     crontab: [{"0 14 * * *", BrilliantFantastic.Thoughts.Workers.ConnectionCheck}]}
+  ]
 
 # The Bluesky account Echoes go to. The app password, and the LinkedIn
 # client ID and secret, are secrets: see config/runtime.exs.
