@@ -16,7 +16,9 @@ Run `mix help bf.process_photos` for available flags (`--force`, `--quality`, `-
 
 Thoughts' photos and videos are served from the public Tigris bucket `media.bf.lol` (see `BrilliantFantastic.Media`). Its `robots.txt` lives in `priv/media/robots.txt`. It keeps the media files crawlable but blocks the bucket root, which is a private listing that answers 403.
 
-After changing it, upload it with the Tigris CLI:
+Photos an admin uploads are also kept untouched in a private bucket, `uploads` (`config :bf, :media_uploads_bucket`), and never served. Only the processed JPEG, with no metadata, goes to `media.bf.lol` (see `BrilliantFantastic.Thoughts.Photo`).
+
+After changing `robots.txt`, upload it with the Tigris CLI:
 
 1. Sign in: `tigris login`
 2. Select the bf organization, which owns the bucket: `tigris orgs list`, then pick it

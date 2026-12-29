@@ -72,14 +72,17 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLiveTest do
     end
 
     test "fetches a card for the last link, which can be removed", %{conn: conn} do
-      stub_link_preview()
+      stub_link_preview(hold: true)
       {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new")
 
       lv
       |> form("#thought-form", thought: %{body: "Look https://example.com/post"})
       |> render_change()
 
+      # The fetch waits until the loading state has been seen.
+      assert_receive {:fetching, fetch}
       assert has_element?(lv, "#link-card-loading")
+      send(fetch, :go)
       render_async(lv)
       assert has_element?(lv, "#link-card", "Example post")
 
@@ -203,14 +206,22 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLiveTest do
     end
   end
 
-  defp stub_link_preview do
+  # With `hold: true`, the page fetch tells the test {:fetching, pid} and
+  # waits for `:go` from it, so the test can see the card loading.
+  defp stub_link_preview(opts \\ []) do
     png = Image.new!(20, 10, color: :blue) |> Image.write!(:memory, suffix: ".png")
+    test = self()
 
     Req.Test.stub(LinkPreview, fn
       %{request_path: "/card.png"} = conn ->
         conn |> Plug.Conn.put_resp_content_type("image/png") |> Plug.Conn.send_resp(200, png)
 
       conn ->
+        if opts[:hold] do
+          send(test, {:fetching, self()})
+          assert_receive :go, 5_000
+        end
+
         conn
         |> Plug.Conn.put_resp_content_type("text/html")
         |> Plug.Conn.send_resp(200, """
