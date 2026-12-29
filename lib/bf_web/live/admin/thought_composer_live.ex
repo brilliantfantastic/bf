@@ -10,6 +10,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       background, which the admin can remove.
     * **Review:** exactly what each platform gets and the site page.
       Confirm publishes it (see `BrilliantFantastic.Thoughts.publish/2`).
+      Photos go to the site only for now: the Bluesky and LinkedIn
+      previews say so when there are any.
 
   Bluesky posts show their links, hashtags and mentions as Bluesky will.
   Mentions are looked up in the background when the admin reviews, so a
@@ -508,6 +510,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
               </div>
             </li>
           </ol>
+          <.photos_left_out :if={@photos != []} id="review-bluesky-no-photos" platform="Bluesky" />
         </.review_section>
 
         <.review_section :if={"linkedin" in @on} id="review-linkedin" platform="linkedin">
@@ -517,6 +520,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
             <p class="whitespace-pre-wrap">{@linkedin}</p>
             <div :if={@card} class="mt-3"><.card card={@card} /></div>
           </div>
+          <.photos_left_out :if={@photos != []} id="review-linkedin-no-photos" platform="LinkedIn" />
         </.review_section>
 
         <.review_section id="review-site" platform="site">
@@ -745,6 +749,19 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
         </p>
       </div>
     </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :platform, :string, required: true
+
+  # Photos are published on the site but not yet sent to the platforms.
+  defp photos_left_out(assigns) do
+    ~H"""
+    <p id={@id} class="flex items-start gap-2 text-sm text-base-content/60">
+      <.icon name="hero-photo" class="mt-0.5 size-4 shrink-0" />
+      <span>The photos go on the site only. {@platform} gets the text without them.</span>
+    </p>
     """
   end
 
