@@ -59,7 +59,9 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerPhotosTest do
 
     upload(lv, [{"view.jpg", jpeg()}])
 
-    assert_received {:put, "/uploads/thoughts/photos/" <> _}
+    uploads = Application.fetch_env!(:bf, :media_uploads_bucket)
+    assert_received {:put, "/" <> path}
+    assert String.starts_with?(path, uploads <> "/thoughts/photos/")
     assert_received {:put, "/media.bf.lol/thoughts/photos/" <> _}
 
     [id] = photo_ids(lv)
