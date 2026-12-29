@@ -59,7 +59,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerPhotosTest do
 
     upload(lv, [{"view.jpg", jpeg()}])
 
-    assert_received {:put, "/bf-originals/thoughts/photos/" <> _}
+    assert_received {:put, "/uploads/thoughts/photos/" <> _}
     assert_received {:put, "/media.bf.lol/thoughts/photos/" <> _}
 
     [id] = photo_ids(lv)
