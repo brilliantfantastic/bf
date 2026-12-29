@@ -12,7 +12,9 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Log do
 
   @impl true
   def publish(%Echo{platform: platform, thought: thought}) do
-    card_url = thought.link_card && thought.link_card.url
+    # Photos win over a link card, as on the platforms.
+    photos = thought.images || []
+    card_url = if photos == [] and thought.link_card, do: thought.link_card.url
     posts = posts(platform, thought.body, card_url)
 
     Logger.info(fn ->
@@ -22,7 +24,8 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Log do
         |> Enum.map_join("\n\n", fn {post, n} -> "[#{n}/#{length(posts)}] #{post}" end)
 
       card = if card_url, do: "\n\n[card] #{card_url}", else: ""
-      "Would echo Thought #{thought.number} to #{platform}:\n\n#{numbered}#{card}"
+      photos = Enum.map_join(photos, "", &"\n\n[photo] #{&1.key}: #{&1.alt}")
+      "Would echo Thought #{thought.number} to #{platform}:\n\n#{numbered}#{card}#{photos}"
     end)
 
     url = BrilliantFantasticWeb.Endpoint.url() <> "/thoughts/#{thought.number}"

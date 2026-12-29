@@ -426,6 +426,115 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
       assert [%{record: %{"commentary" => _}}] = echo.parts
     end
 
+    # Answers LinkedIn's image upload for each photo: initializeUpload
+    # hands out urn:li:image:photo-1, -2… in order, each upload is sent to
+    # the test, and each image's status is `status`.
+    defp image_routes(status \\ "AVAILABLE") do
+      test = self()
+      counter = :counters.new(1, [])
+
+      %{
+        "/rest/images" => fn conn ->
+          :counters.add(counter, 1, 1)
+          n = :counters.get(counter, 1)
+
+          Req.Test.json(conn, %{
+            "value" => %{
+              "uploadUrl" => "https://www.linkedin.com/dms-uploads/photo-#{n}",
+              "image" => "urn:li:image:photo-#{n}"
+            }
+          })
+        end,
+        "/dms-uploads/photo-1" => &uploaded(&1, test),
+        "/dms-uploads/photo-2" => &uploaded(&1, test),
+        "/rest/images/urn%3Ali%3Aimage%3Aphoto-1" => &Req.Test.json(&1, %{"status" => status}),
+        "/rest/images/urn%3Ali%3Aimage%3Aphoto-2" => &Req.Test.json(&1, %{"status" => status})
+      }
+    end
+
+    defp uploaded(conn, test) do
+      {:ok, bytes, conn} = Plug.Conn.read_body(conn)
+      send(test, {:uploaded, conn.request_path, bytes})
+      Plug.Conn.send_resp(conn, 201, "")
+    end
+
+    defp stub_photos do
+      jpeg = Image.new!(40, 30, color: :green) |> Image.write!(:memory, suffix: ".jpg")
+      Req.Test.stub(Media, &Plug.Conn.send_resp(&1, 200, jpeg))
+      jpeg
+    end
+
+    test "one photo makes an image post, with its alt text, instead of an article" do
+      jpeg = stub_photos()
+      stub_linkedin(:ok, image_routes())
+
+      echo =
+        echo_fixture(
+          %{
+            body: "A view. https://example.com/post",
+            link_card: %{url: "https://example.com/post", title: "A post"},
+            images: [%{key: "thoughts/photos/a.jpg", alt: "Hills"}]
+          },
+          "linkedin"
+        )
+
+      assert run(echo) == :ok
+
+      assert_received {:uploaded, "/dms-uploads/photo-1", ^jpeg}
+      assert_received {:post, post, _headers}
+
+      assert post["content"] == %{
+               "media" => %{"id" => "urn:li:image:photo-1", "altText" => "Hills"}
+             }
+
+      assert post["commentary"] =~ "https://example.com/post"
+    end
+
+    test "two or more photos make a multi-image post, in order" do
+      stub_photos()
+      stub_linkedin(:ok, image_routes())
+
+      echo =
+        echo_fixture(
+          %{
+            body: "Two views.",
+            images: [
+              %{key: "thoughts/photos/a.jpg", alt: "Hills"},
+              %{key: "thoughts/photos/b.jpg", alt: "Sea"}
+            ]
+          },
+          "linkedin"
+        )
+
+      assert run(echo) == :ok
+
+      assert_received {:post, post, _headers}
+
+      assert post["content"] == %{
+               "multiImage" => %{
+                 "images" => [
+                   %{"id" => "urn:li:image:photo-1", "altText" => "Hills"},
+                   %{"id" => "urn:li:image:photo-2", "altText" => "Sea"}
+                 ]
+               }
+             }
+    end
+
+    test "tries again, without posting, when LinkedIn can't process a photo" do
+      stub_photos()
+      stub_linkedin(:ok, image_routes("PROCESSING_FAILED"))
+
+      echo =
+        echo_fixture(
+          %{body: "A view.", images: [%{key: "thoughts/photos/a.jpg", alt: "Hills"}]},
+          "linkedin"
+        )
+
+      assert {:error, "LinkedIn couldn't process a photo"} = run(echo)
+      refute_received {:post, _post, _headers}
+      assert %{state: :pending, parts: []} = Repo.get!(Echo, echo.id)
+    end
+
     test "turns a link card into an article, with its image uploaded as a JPEG" do
       webp = Image.new!(4, 4, color: :white) |> Image.write!(:memory, suffix: ".webp")
       Req.Test.stub(Media, fn conn -> Plug.Conn.send_resp(conn, 200, webp) end)

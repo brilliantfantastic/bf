@@ -131,6 +131,28 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerPhotosTest do
     refute has_element?(lv, "#review-bluesky", "Example post")
   end
 
+  test "on LinkedIn, the photos go out instead of the link card", %{conn: conn} do
+    Req.Test.stub(BrilliantFantastic.Thoughts.LinkPreview, fn conn ->
+      conn
+      |> Plug.Conn.put_resp_content_type("text/html")
+      |> Plug.Conn.send_resp(200, ~s|<meta property="og:title" content="Example post">|)
+    end)
+
+    {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new")
+    write(lv, "A view. https://example.com/post")
+    render_async(lv)
+    upload(lv, [{"view.jpg", jpeg()}])
+    [id] = photo_ids(lv)
+    write(lv, "A view. https://example.com/post", %{id => "Hills"})
+
+    lv |> form("#thought-form") |> render_submit()
+
+    assert has_element?(lv, ~s|#review-linkedin-photos img[alt="Hills"]|)
+    assert has_element?(lv, "#review-linkedin", "https://example.com/post")
+    refute has_element?(lv, "#review-linkedin", "Example post")
+    assert has_element?(lv, "#review-site", "Example post")
+  end
+
   test "a photo that can't be read is turned away", %{conn: conn} do
     {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new")
     write(lv, "Oops.")

@@ -307,16 +307,16 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
 
   defp put_previews(socket) do
     %{body: body, card: card} = socket.assigns
-    card_url = card && card.url
-    linkedin = Text.LinkedIn.post(body, card_url)
-    # On Bluesky, photos win over the card, and the link stays in the text.
-    bluesky_card = if socket.assigns.photos == [], do: card
+    # On the platforms, photos win over the card, and the link stays in
+    # the text. The site shows both.
+    platform_card = if socket.assigns.photos == [], do: card
+    linkedin = Text.LinkedIn.post(body, platform_card && platform_card.url)
 
     linkedin_over? = String.length(linkedin) > Text.LinkedIn.limit()
 
     assign(socket,
-      bluesky_card: bluesky_card,
-      thread: Text.Bluesky.thread(body, bluesky_card && bluesky_card.url),
+      platform_card: platform_card,
+      thread: Text.Bluesky.thread(body, platform_card && platform_card.url),
       linkedin: linkedin,
       linkedin_over?: linkedin_over?,
       # Something to say, short enough for every platform switched on, and
@@ -459,12 +459,12 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
                     {photo_count(@photos)}
                   </p>
                   <p
-                    :if={@bluesky_card && index == card_post(@thread, @bluesky_card)}
+                    :if={@platform_card && index == card_post(@thread, @platform_card)}
                     id="bluesky-split-card"
                     class="mt-2 flex items-center gap-1.5 text-xs text-base-content/60"
                   >
                     <.icon name="hero-link" class="size-3.5" />
-                    Link card · {Text.site(@bluesky_card.url)}
+                    Link card · {Text.site(@platform_card.url)}
                   </p>
                   <span class="mt-1 block text-right text-xs text-base-content/50">
                     {String.length(post)}/{Text.Bluesky.limit()}
@@ -542,8 +542,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
                 id="review-bluesky-photos"
                 photos={@photos}
               />
-              <div :if={@bluesky_card && index == card_post(@thread, @bluesky_card)} class="mt-3">
-                <.card card={@bluesky_card} />
+              <div :if={@platform_card && index == card_post(@thread, @platform_card)} class="mt-3">
+                <.card card={@platform_card} />
               </div>
             </li>
           </ol>
@@ -570,7 +570,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
             <p class="mb-2 text-sm font-semibold">{@connections["linkedin"].account}</p>
             <p class="whitespace-pre-wrap">{@linkedin}</p>
             <.review_photos :if={@photos != []} id="review-linkedin-photos" photos={@photos} />
-            <div :if={@card && @photos == []} class="mt-3"><.card card={@card} /></div>
+            <div :if={@platform_card} class="mt-3"><.card card={@platform_card} /></div>
           </div>
         </.review_section>
 
