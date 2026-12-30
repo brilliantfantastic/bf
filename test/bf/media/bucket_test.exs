@@ -42,4 +42,25 @@ defmodule BrilliantFantastic.Media.BucketTest do
     assert Bucket.exists?("there.webp", @opts) == {:ok, true}
     assert Bucket.exists?("missing.webp", @opts) == {:ok, false}
   end
+
+  test "delete/2 sends a signed DELETE to the key" do
+    Req.Test.stub(Tigris, fn conn ->
+      assert conn.method == "DELETE"
+      assert conn.request_path == "/media.example/thoughts/photos/a.jpg"
+      assert ["AWS4-HMAC-SHA256 " <> _] = Plug.Conn.get_req_header(conn, "authorization")
+      Plug.Conn.send_resp(conn, 204, "")
+    end)
+
+    assert Bucket.delete("thoughts/photos/a.jpg", @opts) == :ok
+  end
+
+  test "delete/2 takes a key that's already gone as deleted" do
+    Req.Test.stub(Tigris, &Plug.Conn.send_resp(&1, 404, "NoSuchKey"))
+    assert Bucket.delete("gone.jpg", @opts) == :ok
+  end
+
+  test "delete/2 reports a refused delete" do
+    Req.Test.stub(Tigris, &Plug.Conn.send_resp(&1, 403, "denied"))
+    assert {:error, {:http, 403, "denied"}} = Bucket.delete("k", @opts)
+  end
 end

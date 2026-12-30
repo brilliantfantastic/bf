@@ -44,14 +44,15 @@ config :bf,
 
 # Background jobs. The PG notifier talks over Erlang distribution instead of
 # Postgres LISTEN/NOTIFY, so it doesn't hold one of the database's few
-# connections. One `echoes` queue sends one Echo at a time. Lifeline runs
+# connections. One `echoes` queue sends one Echo at a time. The `media`
+# queue deletes deleted Thoughts' files from Tigris. Lifeline runs
 # again a job the site stopped in the middle of (a restart, say), so its
 # Echo is checked instead of staying `sending`. Cron runs the connection
 # check, of Echoes and connections, daily at 14:00 UTC, morning in the US.
 config :bf, Oban,
   repo: BrilliantFantastic.Repo,
   notifier: Oban.Notifiers.PG,
-  queues: [echoes: 1],
+  queues: [echoes: 1, media: 1],
   plugins: [
     Oban.Plugins.Pruner,
     {Oban.Plugins.Lifeline, rescue_after: :timer.minutes(10)},
