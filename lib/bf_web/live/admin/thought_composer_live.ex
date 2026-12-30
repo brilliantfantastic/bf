@@ -504,7 +504,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
               </p>
               <p class="whitespace-pre-wrap"><.bluesky_text text={post} handles={@handles} /></p>
               <.review_photos :if={index == 1} id="review-bluesky-photos" photos={@photos} />
-              <div :if={@card && index == card_post(@thread, @card)} class="mt-3">
+              <div :if={@card && @photos == [] && index == card_post(@thread, @card)} class="mt-3">
                 <.card card={@card} />
               </div>
             </li>
@@ -517,7 +517,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
             <p class="mb-2 text-sm font-semibold">{@connections["linkedin"].account}</p>
             <p class="whitespace-pre-wrap">{@linkedin}</p>
             <.review_photos id="review-linkedin-photos" photos={@photos} />
-            <div :if={@card} class="mt-3"><.card card={@card} /></div>
+            <div :if={@card && @photos == []} class="mt-3"><.card card={@card} /></div>
           </div>
         </.review_section>
 
