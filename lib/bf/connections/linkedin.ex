@@ -17,30 +17,46 @@ defmodule BrilliantFantastic.Connections.LinkedIn do
   @authorize_url "https://www.linkedin.com/oauth/v2/authorization"
   @token_url "https://www.linkedin.com/oauth/v2/accessToken"
   @userinfo_url "https://api.linkedin.com/v2/userinfo"
-  @scope "openid profile w_member_social w_member_social_feed"
+  @scope "openid profile w_member_social"
+  # Commenting needs this too, which only comes with LinkedIn's Community
+  # Management API.
+  @comment_scope "w_member_social_feed"
   @rest_url "https://api.linkedin.com/rest"
   @version "202611"
   # A post that takes longer than this may or may not have been made.
   @post_timeout 60_000
 
-  @doc "The LinkedIn page that asks an admin to allow the app."
-  @spec authorize_url(String.t(), String.t(), String.t()) :: String.t()
-  def authorize_url(client_id, redirect_uri, state) do
+  @doc """
+  The LinkedIn page that asks an admin to allow the app. With
+  `comments: true` it asks to comment too.
+  """
+  @spec authorize_url(String.t(), String.t(), String.t(), keyword()) :: String.t()
+  def authorize_url(client_id, redirect_uri, state, opts \\ []) do
+    scope = if opts[:comments], do: @scope <> " " <> @comment_scope, else: @scope
+
     query =
       URI.encode_query(
         response_type: "code",
         client_id: client_id,
         redirect_uri: redirect_uri,
         state: state,
-        scope: @scope
+        scope: scope
       )
 
     @authorize_url <> "?" <> query
   end
 
+  @doc "Whether the scope a token was granted lets it comment."
+  @spec comments?(String.t() | nil) :: boolean()
+  def comments?(scope) when is_binary(scope),
+    do: @comment_scope in String.split(scope, [" ", ","], trim: true)
+
+  def comments?(_scope), do: false
+
   @doc """
   Trades the code from the callback for an access token. Returns
-  `"access_token"` and `"expires_in"` (seconds).
+  `"access_token"`, `"expires_in"` (seconds) and `"scope"`, what was
+  granted.
   """
   @spec exchange_code(String.t(), String.t(), String.t(), String.t()) ::
           {:ok, map()} | {:error, term()}

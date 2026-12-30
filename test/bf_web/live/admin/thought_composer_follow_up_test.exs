@@ -84,8 +84,42 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerFollowUpTest do
     refute has_element?(lv, "#following")
   end
 
-  test "on LinkedIn, a follow-up is a comment, held to a comment's length", %{conn: conn} do
+  defp on_linkedin do
+    thought_fixture(%{
+      echoes: [
+        %{
+          platform: "linkedin",
+          state: :published,
+          platform_id: "urn:li:share:7000000000000000001",
+          url: "https://www.linkedin.com/feed/update/urn:li:share:7000000000000000001/"
+        }
+      ]
+    })
+  end
+
+  test "on LinkedIn, until comments are allowed, a follow-up is a post that links back",
+       %{conn: conn} do
     linkedin_connection_fixture()
+    earlier = on_linkedin()
+
+    {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new?follows=#{earlier.number}")
+    lv |> form("#thought-form", thought: %{body: "More."}) |> render_change()
+    refute has_element?(lv, "#platform-linkedin", "A comment")
+
+    lv |> form("#thought-form") |> render_submit()
+    assert has_element?(lv, "#review-linkedin-follow-note", "##{earlier.number}")
+
+    assert has_element?(
+             lv,
+             "#review-linkedin",
+             "Following up on: https://www.linkedin.com/feed/update/"
+           )
+
+    refute has_element?(lv, "#review-linkedin-comment-note")
+  end
+
+  test "on LinkedIn, a follow-up is a comment, held to a comment's length", %{conn: conn} do
+    linkedin_commenting_connection_fixture()
 
     earlier =
       thought_fixture(%{

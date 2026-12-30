@@ -29,13 +29,16 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
   come before the post, so an attempt that stops during them hasn't
   posted, and the next one uploads again.
 
-  A follow-up is a comment on the first post of its chain, when the
-  Thought it follows is on LinkedIn (see `comment_on/1`); otherwise it's a
-  post of its own. A comment is plain text with every link kept. It has
-  no photos or card, so a follow-up with photos links back to the
-  Thought. It's saved and sent by the same rules as a post. Its
-  `platform_id` is the comment's URN, and its saved body keeps the post
-  it's on, as `object`, which deleting it needs.
+  A follow-up is a post of its own, ending with a link to the post of the
+  Thought it follows, when that one is on LinkedIn. Once the connection
+  is granted the permission to comment (see
+  `BrilliantFantastic.Connections.linkedin_comments?/1`), it's a comment
+  on the first post of its chain instead (see `comment_on/1`). A comment
+  is plain text with every link kept. It has no photos or card, so a
+  follow-up with photos links back to the Thought. It's saved and sent by
+  the same rules as a post. Its `platform_id` is the comment's URN, and
+  its saved body keeps the post it's on, as `object`, which deleting it
+  needs.
 
   Deleting an Echo deletes its post by the URN saved in `platform_id`.
   One with no URN but a saved post may be on LinkedIn under a name we
@@ -62,16 +65,18 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
 
   def publish(%Echo{} = echo) do
     with {:ok, connection} <- Connections.linkedin_session() do
-      case echo.thought |> Thoughts.followed_echo("linkedin") |> comment_on() do
-        nil -> publish_post(echo, connection)
-        post_urn -> publish_comment(echo, post_urn, connection)
+      followed = Thoughts.followed_echo(echo.thought, "linkedin")
+
+      case Connections.linkedin_comments?(connection) && comment_on(followed) do
+        post_urn when is_binary(post_urn) -> publish_comment(echo, post_urn, connection)
+        _post -> publish_post(echo, connection, followed && followed.url)
       end
     end
   end
 
-  defp publish_post(echo, connection) do
+  defp publish_post(echo, connection, follows_url) do
     with {:ok, content} <- content(echo.thought, connection),
-         post = post(echo.thought, content, connection.account_id),
+         post = post(echo.thought, content, connection.account_id, follows_url),
          {:ok, echo} <- save_post(echo, post) do
       send_post(echo, post, connection)
     end
@@ -162,12 +167,13 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
   @doc false
   # The post as LinkedIn's Posts API takes it. `content` is the uploaded
   # photos' image URNs, or the card's thumbnail URN (or nil).
-  def post(thought, content, author) do
+  # `follows_url` is the post a follow-up links back to.
+  def post(thought, content, author, follows_url \\ nil) do
     card = card(thought)
 
     %{
       author: author,
-      commentary: Text.LinkedIn.commentary(thought.body, card && card.url),
+      commentary: Text.LinkedIn.commentary(thought.body, card && card.url, follows_url),
       visibility: "PUBLIC",
       distribution: %{
         feedDistribution: "MAIN_FEED",

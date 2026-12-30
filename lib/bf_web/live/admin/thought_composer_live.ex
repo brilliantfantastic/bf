@@ -24,7 +24,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   Opened with `?follows=<number>`, it writes a follow-up to that Thought,
   or to the last in its chain. On Bluesky the follow-up replies to the
   Thought it follows, and on LinkedIn it's a comment on the chain's first
-  post, when that one is on the platform.
+  post, when that one is on the platform and the connection may comment;
+  until LinkedIn allows that, it's a post of its own that links back.
 
   The switches start as they were on the last Thought. A platform whose
   connection needs renewing is off, with a link to reconnect it.
@@ -91,13 +92,19 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       end
 
     followed = follows && %Thought{follows_id: follows.id}
+    on_linkedin = followed && Thoughts.followed_echo(followed, "linkedin")
+
+    # A comment once the LinkedIn connection may comment; until then, a
+    # post of its own that links back to the one it follows.
+    linkedin_comment? =
+      Connections.linkedin_comments?(Connections.get_connection(:linkedin)) and
+        LinkedInPublisher.comment_on(on_linkedin) != nil
 
     assign(socket,
       follows: follows,
       bluesky_reply?: followed != nil and Thoughts.followed_echo(followed, "bluesky") != nil,
-      linkedin_comment?:
-        followed != nil and
-          followed |> Thoughts.followed_echo("linkedin") |> LinkedInPublisher.comment_on() != nil
+      linkedin_comment?: linkedin_comment?,
+      linkedin_follows_url: if(on_linkedin && not linkedin_comment?, do: on_linkedin.url)
     )
   end
 
@@ -372,7 +379,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     Text.LinkedIn.comment(assigns.body, link_back)
   end
 
-  defp linkedin_text(assigns, card), do: Text.LinkedIn.post(assigns.body, card && card.url)
+  defp linkedin_text(assigns, card),
+    do: Text.LinkedIn.post(assigns.body, card && card.url, assigns.linkedin_follows_url)
 
   defp linkedin_limit(%{linkedin_comment?: true}), do: Text.LinkedIn.comment_limit()
   defp linkedin_limit(_assigns), do: Text.LinkedIn.limit()
@@ -642,6 +650,14 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           >
             <.icon name="hero-chat-bubble-left" class="size-3.5" />
             A comment on the first post of #{@follows.number}'s chain, with no photos or card.
+          </p>
+          <p
+            :if={"linkedin" in @on and @linkedin_follows_url}
+            id="review-linkedin-follow-note"
+            class="mb-2 flex items-center gap-1.5 text-xs text-base-content/60"
+          >
+            <.icon name="hero-link" class="size-3.5" />
+            A post of its own, ending with a link to #{@follows.number}'s post on LinkedIn.
           </p>
           <div :if={"linkedin" in @on} class="rounded-box border border-base-300 p-4">
             <p class="mb-2 text-sm font-semibold">{@connections["linkedin"].account}</p>

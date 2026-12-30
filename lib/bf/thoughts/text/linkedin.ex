@@ -9,8 +9,10 @@ defmodule BrilliantFantastic.Thoughts.Text.LinkedIn do
   `commentary/2` escapes them, and writes `#hashtags` in the form LinkedIn
   links.
 
-  A follow-up is a comment on the first post of its chain instead (see
-  `comment/2`): plain text, up to 1,250 characters, with no photos or card.
+  A follow-up's post ends by linking back to the post it follows. Once
+  LinkedIn allows comments, it's a comment on the first post of its chain
+  instead (see `comment/2`): plain text, up to 1,250 characters, with no
+  photos or card.
   """
 
   alias BrilliantFantastic.Thoughts.Text
@@ -47,11 +49,15 @@ defmodule BrilliantFantastic.Thoughts.Text.LinkedIn do
 
   @doc """
   The text as one post: the card's link left out, and `---`
-  lines turned into paragraph breaks.
+  lines turned into paragraph breaks. A follow-up ends with a line
+  linking to the post it follows, `follows_url`.
   """
-  @spec post(String.t(), String.t() | nil) :: String.t()
-  def post(text, card_url) do
-    text |> Text.without_card_link(card_url) |> Text.paragraphs() |> Enum.join("\n\n")
+  @spec post(String.t(), String.t() | nil, String.t() | nil) :: String.t()
+  def post(text, card_url, follows_url \\ nil) do
+    paragraphs = text |> Text.without_card_link(card_url) |> Text.paragraphs()
+    follow = if follows_url, do: ["Following up on: " <> follows_url], else: []
+
+    Enum.join(paragraphs ++ follow, "\n\n")
   end
 
   @doc """
@@ -60,10 +66,10 @@ defmodule BrilliantFantastic.Thoughts.Text.LinkedIn do
   `{hashtag|\\#|tag}`. In links, brackets are percent-encoded rather than
   escaped, since LinkedIn ends a link at an escaped one.
   """
-  @spec commentary(String.t(), String.t() | nil) :: String.t()
-  def commentary(text, card_url) do
+  @spec commentary(String.t(), String.t() | nil, String.t() | nil) :: String.t()
+  def commentary(text, card_url, follows_url \\ nil) do
     text
-    |> post(card_url)
+    |> post(card_url, follows_url)
     |> Text.linkify()
     |> Enum.map_join(fn
       {:link, url} ->

@@ -607,6 +607,7 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
     end
 
     test "a follow-up is a plain-text comment on the Thought it follows, with every link kept" do
+      allow_comments()
       echo = follow_up_echo(on_linkedin(), %{body: "Fixed (finally): https://example.com"})
       stub_linkedin(:ok, %{@comments_path => comment_route()})
 
@@ -634,6 +635,7 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
     end
 
     test "a follow-up to a follow-up comments on the first post of the chain" do
+      allow_comments()
       first = on_linkedin()
 
       second =
@@ -650,6 +652,8 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
     end
 
     test "a follow-up with photos links back to the Thought, without uploading them" do
+      allow_comments()
+
       echo =
         follow_up_echo(on_linkedin(), %{
           body: "Look.",
@@ -668,6 +672,7 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
     end
 
     test "a refused comment fails, saying LinkedIn may need reconnecting" do
+      allow_comments()
       echo = follow_up_echo(on_linkedin())
       stub_linkedin(:ok, %{@comments_path => comment_route(403)})
 
@@ -677,6 +682,28 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
       assert echo.state == :failed
       assert echo.last_error =~ "Reconnect LinkedIn to allow comments"
       assert echo.parts == []
+    end
+
+    defp allow_comments do
+      BrilliantFantastic.Connections.get_connection(:linkedin)
+      |> Ecto.Changeset.change(
+        credentials: %{
+          "access_token" => "linkedin-token",
+          "scope" => "openid,profile,w_member_social,w_member_social_feed"
+        }
+      )
+      |> Repo.update!()
+    end
+
+    test "until comments are allowed, a follow-up is a post that links back to the one it follows" do
+      echo = follow_up_echo(on_linkedin(), %{body: "Fixed it."})
+      stub_linkedin(:ok, %{@comments_path => fn _conn -> flunk("commented") end})
+
+      assert run(echo) == :ok
+      assert_received {:post, post, _headers}
+
+      assert post["commentary"] ==
+               "Fixed it.\n\nFollowing up on: https://www.linkedin.com/feed/update/urn:li:share:7000000000000000001/"
     end
 
     test "a follow-up to a Thought that isn't on LinkedIn is a post of its own" do
