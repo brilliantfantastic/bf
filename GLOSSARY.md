@@ -8,6 +8,10 @@ The Brilliant Fantastic website, where an admin publishes writing, talks and pro
 A short message by an admin whose copy of record lives on the website.
 _Avoid_: Update, short message, status, post (a post is a blog post)
 
+**Draft**:
+A Thought being written, saved so it can be finished later. It has no number and can change; publishing it makes the Thought.
+_Avoid_: Unpublished Thought (a Thought is always published)
+
 **Echo**:
 The copy of a Thought on another platform, such as Bluesky or Instagram. The Thought is always the original.
 _Avoid_: Syndication, cross-post, copy

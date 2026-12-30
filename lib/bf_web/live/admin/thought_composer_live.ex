@@ -21,6 +21,11 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   (see `BrilliantFantastic.Thoughts.Photo`), so the review shows the very
   JPEG that's published. Every photo needs alt text before review.
 
+  It's saved as a draft as it's written, once there's text or a photo,
+  and the address becomes `?draft=<id>`, so leaving and coming back keeps
+  the work. **Save draft** saves it and goes back to the list, where
+  drafts wait to be opened again. Publishing deletes the draft.
+
   Opened with `?follows=<number>`, it writes a follow-up to that Thought,
   or to the last in its chain. On Bluesky the follow-up replies to the
   Thought it follows, and on LinkedIn it's a comment on the chain's first
@@ -67,7 +72,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
        # Handle => DID, or nil for no such account. Filled in on review.
        handles: %{}
      )
-     |> put_follows(params["follows"])
+     |> assign(draft: nil, draft_patched?: params["draft"] != nil, follows: nil)
+     |> put_follows(follows_param(params["follows"]))
      |> allow_upload(:photos,
        # JPEG only, and named first: Safari converts a chosen HEIC to it.
        accept: ~w(image/jpeg .jpg .jpeg),
@@ -76,21 +82,100 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
        auto_upload: true,
        progress: &handle_progress/3
      )
-     |> put_body("")}
+     |> put_body("")
+     |> open_draft(params["draft"])}
+  end
+
+  @impl true
+  def handle_params(_params, _uri, socket), do: {:noreply, socket}
+
+  # The Thought `?follows=<number>` names, or the last in its chain.
+  defp follows_param(number) do
+    with number when is_binary(number) <- number,
+         {number, ""} <- Integer.parse(number),
+         %Thought{} = thought <- Thoughts.get_by_number(number) do
+      Thoughts.to_follow(thought.id)
+    else
+      _none -> nil
+    end
+  end
+
+  # Picks up a draft where it was left. Its platforms are switched on only
+  # where they're still connected. A card it had shows again; a link
+  # without one stays without, as the admin may have removed it.
+  defp open_draft(socket, nil), do: socket
+
+  defp open_draft(socket, id) do
+    case Thoughts.get_draft(id) do
+      nil ->
+        socket
+
+      draft ->
+        connected = for {p, %{reconnect?: false}} <- socket.assigns.connections, do: p
+        card = draft.link_card && Map.put(Map.from_struct(draft.link_card), :image_url, nil)
+        link = Text.card_link(draft.body)
+
+        photos =
+          draft.images
+          |> Enum.with_index()
+          |> Enum.map(fn {image, index} ->
+            image |> Map.from_struct() |> Map.merge(%{id: "draft-#{index}", status: :ready})
+          end)
+
+        socket
+        |> assign(
+          draft: draft,
+          page_title: "admin · draft",
+          on: MapSet.new(Enum.filter(draft.platforms, &(&1 in connected))),
+          photos: photos,
+          card: card,
+          card_url: if(card, do: card.url, else: link),
+          dismissed: if(card || is_nil(link), do: MapSet.new(), else: MapSet.new([link]))
+        )
+        |> put_follows(draft.follows_id && Thoughts.to_follow(draft.follows_id))
+        |> put_body(draft.body)
+    end
+  end
+
+  # Saves the work as a draft, once there's something to keep. A new one
+  # gets its own address, so a reload opens it again. Photos still being
+  # stored are saved once they're ready.
+  defp autosave(socket) do
+    %{draft: draft, body: body, photos: photos} = socket.assigns
+    something? = draft != nil or String.trim(body) != "" or photos != []
+
+    if something?, do: save_draft(socket), else: socket
+  end
+
+  defp save_draft(socket) do
+    attrs = %{
+      body: socket.assigns.body,
+      images: for(%{status: :ready} = photo <- socket.assigns.photos, do: image_attrs(photo)),
+      link_card: card_attrs(socket.assigns.card),
+      platforms: socket.assigns.on |> MapSet.to_list() |> Enum.sort(),
+      follows_id: socket.assigns.follows && socket.assigns.follows.id
+    }
+
+    case Thoughts.save_draft(socket.assigns.draft, attrs) do
+      {:ok, draft} ->
+        socket = assign(socket, :draft, draft)
+
+        if socket.assigns.draft_patched?,
+          do: socket,
+          else:
+            socket
+            |> assign(:draft_patched?, true)
+            |> push_patch(to: ~p"/admin/thoughts/new?draft=#{draft.id}", replace: true)
+
+      {:error, changeset} ->
+        Logger.warning("Couldn't save the draft: #{inspect(changeset.errors)}")
+        socket
+    end
   end
 
   # The Thought this one follows up on, and whether the follow-up replies
-  # to it on Bluesky.
-  defp put_follows(socket, number) do
-    follows =
-      with number when is_binary(number) <- number,
-           {number, ""} <- Integer.parse(number),
-           %Thought{} = thought <- Thoughts.get_by_number(number) do
-        Thoughts.to_follow(thought.id)
-      else
-        _none -> nil
-      end
-
+  # to it on Bluesky and comments on LinkedIn.
+  defp put_follows(socket, follows) do
     followed = follows && %Thought{follows_id: follows.id}
     on_linkedin = followed && Thoughts.followed_echo(followed, "linkedin")
 
@@ -126,12 +211,13 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
      |> put_alts(params["photos"] || %{})
      |> put_body(body)
      |> limit_photos()
-     |> maybe_fetch_card()}
+     |> maybe_fetch_card()
+     |> autosave()}
   end
 
   def handle_event("remove_photo", %{"id" => id}, socket) do
     photos = Enum.reject(socket.assigns.photos, &(&1.id == id))
-    {:noreply, socket |> assign(photos: photos, photo_error: nil) |> put_previews()}
+    {:noreply, socket |> assign(photos: photos, photo_error: nil) |> put_previews() |> autosave()}
   end
 
   def handle_event("cancel_upload", %{"ref" => ref}, socket) do
@@ -154,11 +240,11 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     socket = socket |> assign(:on, on) |> put_previews()
     socket = if socket.assigns.step == :review, do: resolve_handles(socket), else: socket
 
-    {:noreply, socket}
+    {:noreply, autosave(socket)}
   end
 
   def handle_event("clear_follows", _params, socket) do
-    {:noreply, socket |> put_follows(nil) |> put_previews()}
+    {:noreply, socket |> put_follows(nil) |> put_previews() |> autosave()}
   end
 
   def handle_event("remove_card", _params, socket) do
@@ -169,7 +255,16 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
        card_loading?: false,
        dismissed: MapSet.put(socket.assigns.dismissed, socket.assigns.card_url)
      )
-     |> put_previews()}
+     |> put_previews()
+     |> autosave()}
+  end
+
+  def handle_event("save_draft", _params, socket) do
+    {:noreply,
+     socket
+     |> save_draft()
+     |> put_flash(:info, "Draft saved.")
+     |> push_navigate(to: ~p"/admin/thoughts")}
   end
 
   def handle_event("review", _params, socket) do
@@ -201,7 +296,10 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       follows_id: socket.assigns.follows && socket.assigns.follows.id
     }
 
-    case socket.assigns.ready? && Thoughts.publish(attrs, MapSet.to_list(socket.assigns.on)) do
+    platforms = MapSet.to_list(socket.assigns.on)
+
+    case socket.assigns.ready? &&
+           Thoughts.publish(attrs, platforms, draft: socket.assigns.draft) do
       {:ok, thought} ->
         {:noreply,
          socket
@@ -225,7 +323,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           {:error, _reason} -> nil
         end
 
-      {:noreply, socket |> assign(card: card, card_loading?: false) |> put_previews()}
+      {:noreply,
+       socket |> assign(card: card, card_loading?: false) |> put_previews() |> autosave()}
     else
       {:noreply, socket}
     end
@@ -255,7 +354,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           drop_photo(socket, id, "A photo couldn't be uploaded. Try it again.")
       end
 
-    {:noreply, put_previews(socket)}
+    {:noreply, socket |> put_previews() |> autosave()}
   end
 
   ## Photos
@@ -547,6 +646,13 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
 
         <div class="fixed inset-x-0 bottom-0 z-30 border-t border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur">
           <div class="mx-auto flex max-w-2xl items-center justify-end gap-3">
+            <p
+              :if={@draft}
+              id="draft-saved"
+              class="mr-auto flex items-center gap-1 text-xs text-base-content/50"
+            >
+              <.icon name="hero-check" class="size-3.5" /> Draft saved
+            </p>
             <p :if={"linkedin" in @on and @linkedin_over?} class="text-sm text-error">
               Too long for LinkedIn.
             </p>
@@ -557,6 +663,15 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
             >
               {photos_waiting(@photos)}
             </p>
+            <button
+              id="save-draft-button"
+              type="button"
+              phx-click="save_draft"
+              disabled={is_nil(@draft) and String.trim(@body) == "" and @photos == []}
+              class="btn btn-ghost transition"
+            >
+              Save draft
+            </button>
             <button
               id="review-button"
               type="submit"

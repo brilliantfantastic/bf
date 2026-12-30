@@ -1,6 +1,7 @@
 defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   @moduledoc """
-  The admin home for Thoughts: every Thought with its Echoes' states, kept
+  The admin home for Thoughts: drafts first, newest first, each to open
+  again or discard; then every Thought with its Echoes' states, kept
   up to date as their jobs run, and a link to the composer. Clicking a
   Thought opens its page on the site in a new tab. Older Thoughts load a
   page at a time as the list scrolls. Requires sign-in.
@@ -32,6 +33,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
       |> assign(newest: nil, oldest: nil, more?: false)
       |> stream(:thoughts, [])
       |> load_page()
+      |> load_drafts()
 
     {:ok, assign(socket, :thoughts_empty?, is_nil(socket.assigns.newest))}
   end
@@ -42,6 +44,17 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   end
 
   @impl true
+  def handle_event("discard_draft", %{"id" => id}, socket) do
+    case Thoughts.get_draft(id) do
+      nil ->
+        {:noreply, load_drafts(socket)}
+
+      draft ->
+        :ok = Thoughts.discard_draft(draft)
+        {:noreply, socket |> put_flash(:info, "Draft discarded.") |> load_drafts()}
+    end
+  end
+
   def handle_event("load_more", _params, socket) do
     if socket.assigns.more?,
       do: {:noreply, load_page(socket)},
@@ -209,6 +222,14 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   defp refresh_posting(socket, nil), do: socket
   defp refresh_posting(socket, %{echo: echo}), do: refresh_thought(socket, echo.thought_id)
 
+  defp load_drafts(socket) do
+    drafts = Thoughts.list_drafts()
+
+    socket
+    |> assign(:drafts_count, length(drafts))
+    |> stream(:drafts, drafts, reset: true)
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -222,6 +243,59 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
           </.link>
         </:actions>
       </.header>
+
+      <section :if={@drafts_count > 0} id="drafts-section" class="mb-8 space-y-2">
+        <h2 class="text-sm font-semibold text-base-content/70">
+          Drafts <span class="font-normal text-base-content/50">· {@drafts_count}</span>
+        </h2>
+        <ol
+          id="drafts"
+          phx-update="stream"
+          class="divide-y divide-base-300 overflow-hidden rounded-box border border-dashed border-base-300"
+        >
+          <li
+            :for={{dom_id, draft} <- @streams.drafts}
+            id={dom_id}
+            class="group relative flex items-center gap-3 p-4 transition-colors hover:bg-base-200/60"
+          >
+            <.link
+              id={"#{dom_id}-open"}
+              navigate={~p"/admin/thoughts/new?draft=#{draft.id}"}
+              class="line-clamp-2 min-w-0 flex-1 whitespace-pre-line after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-box focus-visible:after:ring-2 focus-visible:after:ring-primary"
+            >
+              <%= if String.trim(draft.body) == "" do %>
+                <span class="italic text-base-content/50">{draft_summary(draft)}</span>
+              <% else %>
+                {draft.body}
+              <% end %>
+            </.link>
+            <span
+              :if={draft.images != []}
+              class="flex shrink-0 items-center gap-1 text-xs text-base-content/50"
+            >
+              <.icon name="hero-photo" class="size-3.5" />{length(draft.images)}
+            </span>
+            <time
+              datetime={DateTime.to_iso8601(draft.updated_at)}
+              class="shrink-0 text-sm text-base-content/50"
+            >
+              {Calendar.strftime(draft.updated_at, "%b %-d")}
+            </time>
+            <button
+              id={"#{dom_id}-discard"}
+              type="button"
+              phx-click="discard_draft"
+              phx-value-id={draft.id}
+              data-confirm="Discard this draft? It can't be brought back."
+              aria-label="Discard draft"
+              title="Discard"
+              class="btn btn-ghost btn-xs btn-square relative z-10 text-base-content/40 opacity-60 transition hover:text-error hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
+            >
+              <.icon name="hero-trash" class="size-4" />
+            </button>
+          </li>
+        </ol>
+      </section>
 
       <p
         :if={@thoughts_empty?}
@@ -512,4 +586,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   defp dot_color(state) when state in [:failed, :delete_failed], do: "bg-error"
   defp dot_color(:uncertain), do: "bg-warning"
   defp dot_color(_state), do: "bg-base-300"
+
+  defp draft_summary(%{images: [_]}), do: "1 photo, no text yet"
+  defp draft_summary(%{images: [_ | _] = images}), do: "#{length(images)} photos, no text yet"
+  defp draft_summary(_draft), do: "Empty draft"
 end

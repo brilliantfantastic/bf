@@ -11,7 +11,7 @@ defmodule BrilliantFantastic.Thoughts do
   import Ecto.Query
 
   alias BrilliantFantastic.Repo
-  alias BrilliantFantastic.Thoughts.{Echo, Thought}
+  alias BrilliantFantastic.Thoughts.{Draft, Echo, Thought}
   alias BrilliantFantastic.Thoughts.Workers
 
   @platforms ~w(bluesky linkedin)
@@ -144,9 +144,15 @@ defmodule BrilliantFantastic.Thoughts do
   `:images`, if any. `:follows_id` makes it a follow-up: it follows the
   last Thought in that one's chain (see `to_follow/1`), or nothing when
   that Thought was deleted in the meantime.
+
+  ## Options
+
+    * `:draft`: the draft it was written as, deleted in the same
+      transaction
   """
-  @spec publish(map(), [String.t()]) :: {:ok, Thought.t()} | {:error, Ecto.Changeset.t()}
-  def publish(attrs, platforms) do
+  @spec publish(map(), [String.t()], keyword()) ::
+          {:ok, Thought.t()} | {:error, Ecto.Changeset.t()}
+  def publish(attrs, platforms, opts \\ []) do
     follows = attrs[:follows_id] && to_follow(attrs.follows_id)
 
     attrs =
@@ -163,7 +169,8 @@ defmodule BrilliantFantastic.Thoughts do
              |> Thought.changeset(attrs)
              |> validate_something_to_say()
              |> Repo.insert(),
-           {:ok, echoes} <- create_echoes(thought, Enum.filter(@platforms, &(&1 in platforms))) do
+           {:ok, echoes} <- create_echoes(thought, Enum.filter(@platforms, &(&1 in platforms))),
+           :ok <- delete_draft(opts[:draft]) do
         {:ok, %{thought | echoes: echoes}}
       end
     end)
@@ -195,6 +202,43 @@ defmodule BrilliantFantastic.Thoughts do
         where: e.thought_id == ^follows_id and e.platform == ^platform and e.state == :published,
         limit: 1
     )
+  end
+
+  ## Drafts
+
+  @doc "Every draft, the one changed most recently first."
+  @spec list_drafts() :: [Draft.t()]
+  def list_drafts, do: Draft |> order_by(desc: :updated_at, desc: :id) |> Repo.all()
+
+  @doc "A draft by id, or nil."
+  @spec get_draft(integer() | String.t()) :: Draft.t() | nil
+  def get_draft(id), do: Repo.get(Draft, id)
+
+  @doc """
+  Saves what the composer has as a draft: a new one when `draft` is nil.
+  `attrs` are the draft's `:body`, `:images`, `:link_card` and
+  `:platforms`, and `:follows_id` the Thought it follows up on, or nil.
+  """
+  @spec save_draft(Draft.t() | nil, map()) :: {:ok, Draft.t()} | {:error, Ecto.Changeset.t()}
+  def save_draft(draft, attrs) do
+    {follows_id, attrs} = Map.pop(attrs, :follows_id)
+
+    (draft || %Draft{})
+    |> Draft.changeset(attrs)
+    |> Ecto.Changeset.put_change(:follows_id, follows_id)
+    |> Repo.insert_or_update()
+  end
+
+  @doc "Throws a draft away."
+  @spec discard_draft(Draft.t()) :: :ok
+  def discard_draft(%Draft{} = draft), do: delete_draft(draft)
+
+  # A draft already gone, published or discarded in another tab, is fine.
+  defp delete_draft(nil), do: :ok
+
+  defp delete_draft(%Draft{id: id}) do
+    Repo.delete_all(where(Draft, id: ^id))
+    :ok
   end
 
   ## Deleting
