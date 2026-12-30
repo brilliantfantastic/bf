@@ -9,8 +9,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       text is written. The last link gets a card, fetched in the
       background, which the admin can remove.
     * **Review:** the site page first, then exactly what each platform
-      gets.
-      Confirm publishes it (see `BrilliantFantastic.Thoughts.publish/2`).
+      gets, each with its switch, so a platform can be turned on or off
+      without going back. Confirm publishes it (see `BrilliantFantastic.Thoughts.publish/2`).
 
   Bluesky posts show their links, hashtags and mentions as Bluesky will.
   Mentions are looked up in the background when the admin reviews, so a
@@ -114,7 +114,10 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           socket.assigns.on
       end
 
-    {:noreply, socket |> assign(:on, on) |> put_previews()}
+    socket = socket |> assign(:on, on) |> put_previews()
+    socket = if socket.assigns.step == :review, do: resolve_handles(socket), else: socket
+
+    {:noreply, socket}
   end
 
   def handle_event("remove_card", _params, socket) do
@@ -498,9 +501,20 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           </div>
         </.review_section>
 
-        <.review_section :if={"bluesky" in @on} id="review-bluesky" platform="bluesky">
+        <.review_section
+          :if={not @connections["bluesky"].reconnect?}
+          id="review-bluesky"
+          platform="bluesky"
+        >
           <:title>Bluesky</:title>
-          <ol class="space-y-0 overflow-hidden rounded-box border border-base-300">
+          <:action>
+            <.toggle id="review-switch-bluesky" platform="bluesky" on={"bluesky" in @on} />
+          </:action>
+          <.echo_off :if={"bluesky" not in @on} id="review-bluesky-off" platform="bluesky" />
+          <ol
+            :if={"bluesky" in @on}
+            class="space-y-0 overflow-hidden rounded-box border border-base-300"
+          >
             <li
               :for={{post, index} <- Enum.with_index(@thread, 1)}
               id={"review-bluesky-#{index}"}
@@ -519,9 +533,24 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           </ol>
         </.review_section>
 
-        <.review_section :if={"linkedin" in @on} id="review-linkedin" platform="linkedin">
+        <.review_section
+          :if={not @connections["linkedin"].reconnect?}
+          id="review-linkedin"
+          platform="linkedin"
+        >
           <:title>LinkedIn</:title>
-          <div class="rounded-box border border-base-300 p-4">
+          <:action>
+            <.toggle id="review-switch-linkedin" platform="linkedin" on={"linkedin" in @on} />
+          </:action>
+          <.echo_off :if={"linkedin" not in @on} id="review-linkedin-off" platform="linkedin" />
+          <p
+            :if={"linkedin" in @on and @linkedin_over?}
+            id="review-linkedin-too-long"
+            class="mb-2 text-sm text-error"
+          >
+            Too long for LinkedIn. Turn it off, or go back and shorten it.
+          </p>
+          <div :if={"linkedin" in @on} class="rounded-box border border-base-300 p-4">
             <p class="mb-2 text-sm font-semibold">{@connections["linkedin"].account}</p>
             <p class="whitespace-pre-wrap">{@linkedin}</p>
             <.review_photos id="review-linkedin-photos" photos={@photos} />
@@ -539,6 +568,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
               type="button"
               phx-click="confirm"
               phx-disable-with="Publishing…"
+              disabled={not @ready?}
               class="btn btn-primary"
             >
               Publish
@@ -700,30 +730,66 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
         >
           Reconnect
         </.link>
-        <button
+        <.toggle
           id={"toggle-#{@platform}"}
-          type="button"
-          role="switch"
-          aria-checked={to_string(@on)}
-          aria-label={"Echo to #{@name}"}
+          platform={@platform}
+          on={@on}
           disabled={@reconnect?}
-          phx-click="toggle"
-          phx-value-platform={@platform}
-          class={[
-            "relative inline-flex h-7 w-12 flex-none items-center rounded-full transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40",
-            if(@on, do: "bg-primary", else: "bg-base-300")
-          ]}
-        >
-          <span class={[
-            "inline-block size-5 rounded-full bg-white shadow transition-transform duration-200",
-            if(@on, do: "translate-x-6", else: "translate-x-1")
-          ]} />
-        </button>
+        />
       </div>
       <div :if={@on and @preview?} class="border-t border-base-300 px-4 py-3">
         {render_slot(@inner_block)}
       </div>
     </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :platform, :string, required: true
+  attr :on, :boolean, required: true
+  attr :disabled, :boolean, default: false
+
+  # The switch that turns echoing to a platform on and off.
+  defp toggle(assigns) do
+    assigns = assign(assigns, :name, Thoughts.platform_name(assigns.platform))
+
+    ~H"""
+    <button
+      id={@id}
+      type="button"
+      role="switch"
+      aria-checked={to_string(@on)}
+      aria-label={"Echo to #{@name}"}
+      disabled={@disabled}
+      phx-click="toggle"
+      phx-value-platform={@platform}
+      class={[
+        "relative inline-flex h-7 w-12 flex-none cursor-pointer items-center rounded-full transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40",
+        if(@on, do: "bg-primary", else: "bg-base-300")
+      ]}
+    >
+      <span class={[
+        "inline-block size-5 rounded-full bg-white shadow transition-transform duration-200",
+        if(@on, do: "translate-x-6", else: "translate-x-1")
+      ]} />
+    </button>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :platform, :string, required: true
+
+  # A platform switched off in the review.
+  defp echo_off(assigns) do
+    assigns = assign(assigns, :name, Thoughts.platform_name(assigns.platform))
+
+    ~H"""
+    <p
+      id={@id}
+      class="rounded-box border border-dashed border-base-300 px-4 py-3 text-sm text-base-content/60"
+    >
+      Off. Nothing goes to {@name}.
+    </p>
     """
   end
 
@@ -776,6 +842,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   attr :platform, :string, required: true
   attr :rest, :global
   slot :title, required: true
+  slot :action, doc: "beside the header, such as the platform's switch"
   slot :inner_block, required: true
 
   # One place in the review, under a header with its logo that folds it
@@ -783,29 +850,32 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   defp review_section(assigns) do
     ~H"""
     <section id={@id} class="space-y-2" {@rest}>
-      <h2>
-        <button
-          id={"#{@id}-toggle"}
-          type="button"
-          aria-expanded="true"
-          aria-controls={"#{@id}-body"}
-          phx-click={
-            JS.toggle(to: "##{@id}-body")
-            |> JS.toggle_class("-rotate-90", to: "##{@id}-chevron")
-            |> JS.toggle_attribute({"aria-expanded", "true", "false"})
-          }
-          class="group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-2 rounded-field px-2 py-1.5 text-sm font-semibold transition-colors hover:bg-base-200"
-        >
-          <.platform_logo platform={@platform} />
-          <span>{render_slot(@title)}</span>
-          <span
-            id={"#{@id}-chevron"}
-            class="ml-auto flex text-base-content/50 transition-transform duration-200 group-hover:text-base-content"
+      <div class="flex items-center gap-3">
+        <h2 class="min-w-0 flex-1">
+          <button
+            id={"#{@id}-toggle"}
+            type="button"
+            aria-expanded="true"
+            aria-controls={"#{@id}-body"}
+            phx-click={
+              JS.toggle(to: "##{@id}-body")
+              |> JS.toggle_class("-rotate-90", to: "##{@id}-chevron")
+              |> JS.toggle_attribute({"aria-expanded", "true", "false"})
+            }
+            class="group -ml-2 flex w-[calc(100%+0.5rem)] cursor-pointer items-center gap-2 rounded-field px-2 py-1.5 text-sm font-semibold transition-colors hover:bg-base-200"
           >
-            <.icon name="hero-chevron-down" class="size-4" />
-          </span>
-        </button>
-      </h2>
+            <.platform_logo platform={@platform} />
+            <span>{render_slot(@title)}</span>
+            <span
+              id={"#{@id}-chevron"}
+              class="ml-auto flex text-base-content/50 transition-transform duration-200 group-hover:text-base-content"
+            >
+              <.icon name="hero-chevron-down" class="size-4" />
+            </span>
+          </button>
+        </h2>
+        {render_slot(@action)}
+      </div>
       <div id={"#{@id}-body"}>{render_slot(@inner_block)}</div>
     </section>
     """
