@@ -8,7 +8,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       and LinkedIn switches, and the Bluesky thread split, shown as the
       text is written. The last link gets a card, fetched in the
       background, which the admin can remove.
-    * **Review:** exactly what each platform gets and the site page.
+    * **Review:** the site page first, then exactly what each platform
+      gets.
       Confirm publishes it (see `BrilliantFantastic.Thoughts.publish/2`).
 
   Bluesky posts show their links, hashtags and mentions as Bluesky will.
@@ -490,6 +491,13 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           <:subtitle>Exactly what goes out. Publish sends it; there's no undo.</:subtitle>
         </.header>
 
+        <.review_section id="review-site" platform="site">
+          <:title>bf.lol/thoughts/{@number}</:title>
+          <div class="composer-site-preview overflow-hidden rounded-box border border-base-300">
+            <.logbook_show thought={@thought} chain={[@thought]} />
+          </div>
+        </.review_section>
+
         <.review_section :if={"bluesky" in @on} id="review-bluesky" platform="bluesky">
           <:title>Bluesky</:title>
           <ol class="space-y-0 overflow-hidden rounded-box border border-base-300">
@@ -518,13 +526,6 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
             <p class="whitespace-pre-wrap">{@linkedin}</p>
             <.review_photos id="review-linkedin-photos" photos={@photos} />
             <div :if={@card && @photos == []} class="mt-3"><.card card={@card} /></div>
-          </div>
-        </.review_section>
-
-        <.review_section id="review-site" platform="site">
-          <:title>bf.lol/thoughts/{@number}</:title>
-          <div class="composer-site-preview overflow-hidden rounded-box border border-base-300">
-            <.logbook_show thought={@thought} chain={[@thought]} />
           </div>
         </.review_section>
 
