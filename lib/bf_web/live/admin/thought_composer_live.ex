@@ -23,7 +23,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
 
   Opened with `?follows=<number>`, it writes a follow-up to that Thought,
   or to the last in its chain. On Bluesky the follow-up replies to the
-  Thought it follows, when that one is on Bluesky.
+  Thought it follows, and on LinkedIn it's a comment on the chain's first
+  post, when that one is on the platform.
 
   The switches start as they were on the last Thought. A platform whose
   connection needs renewing is off, with a link to reconnect it.
@@ -36,6 +37,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
 
   alias BrilliantFantastic.{Connections, Media, Thoughts}
   alias BrilliantFantastic.Thoughts.{Image, LinkCard, LinkPreview, Photo, Text, Thought}
+  alias BrilliantFantastic.Thoughts.Publishers.LinkedIn, as: LinkedInPublisher
 
   @max_photos 4
   @max_photo_bytes 20_000_000
@@ -88,11 +90,15 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
         _none -> nil
       end
 
-    threads? =
-      follows != nil and
-        Thoughts.followed_echo(%Thought{follows_id: follows.id}, "bluesky") != nil
+    followed = follows && %Thought{follows_id: follows.id}
 
-    assign(socket, follows: follows, bluesky_reply?: threads?)
+    assign(socket,
+      follows: follows,
+      bluesky_reply?: followed != nil and Thoughts.followed_echo(followed, "bluesky") != nil,
+      linkedin_comment?:
+        followed != nil and
+          followed |> Thoughts.followed_echo("linkedin") |> LinkedInPublisher.comment_on() != nil
+    )
   end
 
   defp connection(platform) do
@@ -145,7 +151,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   end
 
   def handle_event("clear_follows", _params, socket) do
-    {:noreply, put_follows(socket, nil)}
+    {:noreply, socket |> put_follows(nil) |> put_previews()}
   end
 
   def handle_event("remove_card", _params, socket) do
@@ -339,9 +345,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     # On the platforms, photos win over the card, and the link stays in
     # the text. The site shows both.
     platform_card = if socket.assigns.photos == [], do: card
-    linkedin = Text.LinkedIn.post(body, platform_card && platform_card.url)
-
-    linkedin_over? = String.length(linkedin) > Text.LinkedIn.limit()
+    linkedin = linkedin_text(socket.assigns, platform_card)
+    linkedin_over? = String.length(linkedin) > linkedin_limit(socket.assigns)
 
     assign(socket,
       platform_card: platform_card,
@@ -355,6 +360,22 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           photos_ready?(socket.assigns.photos)
     )
   end
+
+  # A follow-up's comment links back to the Thought when it leaves the
+  # photos out. Its number is only known for sure on publishing, so the
+  # next one stands in.
+  defp linkedin_text(%{linkedin_comment?: true} = assigns, _card) do
+    link_back =
+      if assigns.photos != [],
+        do: BrilliantFantasticWeb.Endpoint.url() <> "/thoughts/#{Thoughts.next_number()}"
+
+    Text.LinkedIn.comment(assigns.body, link_back)
+  end
+
+  defp linkedin_text(assigns, card), do: Text.LinkedIn.post(assigns.body, card && card.url)
+
+  defp linkedin_limit(%{linkedin_comment?: true}), do: Text.LinkedIn.comment_limit()
+  defp linkedin_limit(_assigns), do: Text.LinkedIn.limit()
 
   # Looks up the handles the thread mentions that haven't been looked up
   # yet. A failed lookup shows the mention plain and is tried again on the
@@ -614,11 +635,25 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           >
             Too long for LinkedIn. Turn it off, or go back and shorten it.
           </p>
+          <p
+            :if={"linkedin" in @on and @linkedin_comment?}
+            id="review-linkedin-comment-note"
+            class="mb-2 flex items-center gap-1.5 text-xs text-base-content/60"
+          >
+            <.icon name="hero-chat-bubble-left" class="size-3.5" />
+            A comment on the first post of #{@follows.number}'s chain, with no photos or card.
+          </p>
           <div :if={"linkedin" in @on} class="rounded-box border border-base-300 p-4">
             <p class="mb-2 text-sm font-semibold">{@connections["linkedin"].account}</p>
             <p class="whitespace-pre-wrap">{@linkedin}</p>
-            <.review_photos :if={@photos != []} id="review-linkedin-photos" photos={@photos} />
-            <div :if={@platform_card} class="mt-3"><.card card={@platform_card} /></div>
+            <.review_photos
+              :if={@photos != [] and not @linkedin_comment?}
+              id="review-linkedin-photos"
+              photos={@photos}
+            />
+            <div :if={@platform_card && not @linkedin_comment?} class="mt-3">
+              <.card card={@platform_card} />
+            </div>
           </div>
         </.review_section>
 
@@ -644,8 +679,10 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     """
   end
 
-  defp note("linkedin", %{linkedin: linkedin}),
-    do: "#{format_count(String.length(linkedin))}/#{format_count(Text.LinkedIn.limit())}"
+  defp note("linkedin", %{linkedin: linkedin} = assigns) do
+    count = "#{format_count(String.length(linkedin))}/#{format_count(linkedin_limit(assigns))}"
+    if assigns.linkedin_comment?, do: "A comment · #{count}", else: count
+  end
 
   defp note("bluesky", %{thread: []}), do: "Split at #{Text.Bluesky.limit()} characters"
   defp note("bluesky", %{thread: [_]}), do: "One post"

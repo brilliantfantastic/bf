@@ -561,6 +561,133 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
       assert [%{record: %{"commentary" => _}}] = echo.parts
     end
 
+    @comment "urn:li:comment:(urn:li:activity:7000000000000000009,7000000000000000010)"
+    @comments_path "/rest/socialActions/urn%3Ali%3Ashare%3A7000000000000000001/comments"
+
+    defp on_linkedin(attrs \\ %{}, echo \\ %{}) do
+      thought_fixture(
+        Map.put(attrs, :echoes, [
+          Map.merge(
+            %{
+              platform: "linkedin",
+              state: :published,
+              platform_id: @urn,
+              url: "https://www.linkedin.com/feed/update/#{@urn}/"
+            },
+            echo
+          )
+        ])
+      )
+    end
+
+    defp follow_up_echo(earlier, attrs \\ %{}) do
+      thought =
+        thought_fixture(Map.merge(%{follows: earlier, echoes: [%{platform: "linkedin"}]}, attrs))
+
+      Repo.get_by!(Echo, thought_id: thought.id)
+    end
+
+    defp comment_route(answer \\ :ok) do
+      test = self()
+
+      fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(test, {:comment, conn.method, Jason.decode!(body)})
+
+        case answer do
+          :ok ->
+            conn
+            |> Plug.Conn.put_status(201)
+            |> Req.Test.json(%{"id" => "7000000000000000010", "commentUrn" => @comment})
+
+          status ->
+            conn |> Plug.Conn.put_status(status) |> Req.Test.json(%{"message" => "Not allowed"})
+        end
+      end
+    end
+
+    test "a follow-up is a plain-text comment on the Thought it follows, with every link kept" do
+      echo = follow_up_echo(on_linkedin(), %{body: "Fixed (finally): https://example.com"})
+      stub_linkedin(:ok, %{@comments_path => comment_route()})
+
+      assert run(echo) == :ok
+
+      assert_received {:comment, "POST", comment}
+
+      assert comment == %{
+               "actor" => "urn:li:person:abc123",
+               "object" => @urn,
+               "message" => %{"text" => "Fixed (finally): https://example.com"}
+             }
+
+      refute_received {:post, _post, _headers}
+
+      echo = Repo.get!(Echo, echo.id)
+      assert echo.state == :published
+      assert echo.platform_id == @comment
+
+      assert echo.url ==
+               "https://www.linkedin.com/feed/update/#{@urn}/?commentUrn=" <>
+                 URI.encode_www_form(@comment)
+
+      assert [%{record: %{"object" => @urn}}] = echo.parts
+    end
+
+    test "a follow-up to a follow-up comments on the first post of the chain" do
+      first = on_linkedin()
+
+      second =
+        on_linkedin(%{follows: first}, %{
+          platform_id: @comment,
+          parts: [%{record: %{"object" => @urn}}]
+        })
+
+      echo = follow_up_echo(second)
+      stub_linkedin(:ok, %{@comments_path => comment_route()})
+
+      assert run(echo) == :ok
+      assert_received {:comment, "POST", %{"object" => @urn}}
+    end
+
+    test "a follow-up with photos links back to the Thought, without uploading them" do
+      echo =
+        follow_up_echo(on_linkedin(), %{
+          body: "Look.",
+          images: [%{key: "thoughts/photos/x.jpg", alt: "A view"}]
+        })
+
+      thought = Repo.preload(echo, :thought).thought
+      stub_linkedin(:ok, %{@comments_path => comment_route()})
+
+      assert run(echo) == :ok
+      assert_received {:comment, "POST", %{"message" => %{"text" => text}}}
+
+      assert text ==
+               "Look.\n\n" <>
+                 BrilliantFantasticWeb.Endpoint.url() <> "/thoughts/#{thought.number}"
+    end
+
+    test "a refused comment fails, saying LinkedIn may need reconnecting" do
+      echo = follow_up_echo(on_linkedin())
+      stub_linkedin(:ok, %{@comments_path => comment_route(403)})
+
+      assert {:cancel, _message} = run(echo)
+
+      echo = Repo.get!(Echo, echo.id)
+      assert echo.state == :failed
+      assert echo.last_error =~ "Reconnect LinkedIn to allow comments"
+      assert echo.parts == []
+    end
+
+    test "a follow-up to a Thought that isn't on LinkedIn is a post of its own" do
+      earlier = thought_fixture(%{echoes: [%{platform: "linkedin", state: :failed}]})
+      echo = follow_up_echo(earlier)
+      stub_linkedin(:ok, %{@comments_path => fn _conn -> flunk("commented") end})
+
+      assert run(echo) == :ok
+      assert_received {:post, _post, _headers}
+    end
+
     # Answers LinkedIn's image upload for each photo: initializeUpload
     # hands out urn:li:image:photo-1, -2… in order, each upload is sent to
     # the test, and each image's status is `status`.

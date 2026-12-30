@@ -169,7 +169,7 @@ defmodule BrilliantFantastic.ConnectionsTest do
   end
 
   describe "linkedin_authorize_url/2" do
-    test "asks for the openid, profile and w_member_social scopes" do
+    test "asks for the openid, profile, w_member_social and w_member_social_feed scopes" do
       url = Connections.linkedin_authorize_url("http://localhost/callback", "state-1")
 
       %URI{host: "www.linkedin.com", path: "/oauth/v2/authorization", query: query} =
@@ -180,7 +180,7 @@ defmodule BrilliantFantastic.ConnectionsTest do
                "client_id" => "test-client-id",
                "redirect_uri" => "http://localhost/callback",
                "state" => "state-1",
-               "scope" => "openid profile w_member_social"
+               "scope" => "openid profile w_member_social w_member_social_feed"
              } = URI.decode_query(query)
     end
   end
