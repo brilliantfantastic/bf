@@ -10,8 +10,6 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       background, which the admin can remove.
     * **Review:** exactly what each platform gets and the site page.
       Confirm publishes it (see `BrilliantFantastic.Thoughts.publish/2`).
-      Bluesky doesn't get photos yet, and its preview says so when there
-      are any.
 
   Bluesky posts show their links, hashtags and mentions as Bluesky will.
   Mentions are looked up in the background when the admin reviews, so a
@@ -505,12 +503,12 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
                 <span class="text-base-content/50">· {index}/{length(@thread)}</span>
               </p>
               <p class="whitespace-pre-wrap"><.bluesky_text text={post} handles={@handles} /></p>
+              <.review_photos :if={index == 1} id="review-bluesky-photos" photos={@photos} />
               <div :if={@card && index == card_post(@thread, @card)} class="mt-3">
                 <.card card={@card} />
               </div>
             </li>
           </ol>
-          <.photos_left_out :if={@photos != []} id="review-bluesky-no-photos" platform="Bluesky" />
         </.review_section>
 
         <.review_section :if={"linkedin" in @on} id="review-linkedin" platform="linkedin">
@@ -518,18 +516,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           <div class="rounded-box border border-base-300 p-4">
             <p class="mb-2 text-sm font-semibold">{@connections["linkedin"].account}</p>
             <p class="whitespace-pre-wrap">{@linkedin}</p>
-            <div
-              :if={@photos != []}
-              id="review-linkedin-photos"
-              class={["mt-3 grid gap-1", length(@photos) > 1 && "grid-cols-2"]}
-            >
-              <img
-                :for={photo <- @photos}
-                src={Media.url(photo.key)}
-                alt={photo.alt}
-                class="aspect-square w-full rounded-field object-cover"
-              />
-            </div>
+            <.review_photos id="review-linkedin-photos" photos={@photos} />
             <div :if={@card} class="mt-3"><.card card={@card} /></div>
           </div>
         </.review_section>
@@ -764,15 +751,23 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   end
 
   attr :id, :string, required: true
-  attr :platform, :string, required: true
+  attr :photos, :list, required: true
 
-  # Photos are published on the site but not yet sent to the platforms.
-  defp photos_left_out(assigns) do
+  # The photos as a post in the review shows them, none if there are none.
+  defp review_photos(assigns) do
     ~H"""
-    <p id={@id} class="flex items-start gap-2 text-sm text-base-content/60">
-      <.icon name="hero-photo" class="mt-0.5 size-4 shrink-0" />
-      <span>The photos go on the site only. {@platform} gets the text without them.</span>
-    </p>
+    <div
+      :if={@photos != []}
+      id={@id}
+      class={["mt-3 grid gap-1", length(@photos) > 1 && "grid-cols-2"]}
+    >
+      <img
+        :for={photo <- @photos}
+        src={Media.url(photo.key)}
+        alt={photo.alt}
+        class="aspect-square w-full rounded-field object-cover"
+      />
+    </div>
     """
   end
 

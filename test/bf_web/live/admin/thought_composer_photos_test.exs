@@ -90,7 +90,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerPhotosTest do
 
     assert has_element?(lv, ~s|#review-site img[alt="The first"]|)
     assert has_element?(lv, ~s|#review-site img[alt="The second"]|)
-    assert has_element?(lv, "#review-bluesky-no-photos")
+    assert has_element?(lv, ~s|#review-bluesky-1 #review-bluesky-photos img[alt="The first"]|)
     assert has_element?(lv, ~s|#review-linkedin-photos img[alt="The first"]|)
     assert has_element?(lv, ~s|#review-linkedin-photos img[alt="The second"]|)
 
@@ -103,15 +103,6 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerPhotosTest do
              %{alt: "The first", width: 40, height: 30, key: "thoughts/photos/" <> _},
              %{alt: "The second", width: 30, height: 40}
            ] = thought.images
-  end
-
-  test "without photos, the review doesn't mention them", %{conn: conn} do
-    {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new")
-    write(lv, "Just words.")
-    lv |> form("#thought-form") |> render_submit()
-
-    assert has_element?(lv, "#review-bluesky")
-    refute has_element?(lv, "#review-bluesky-no-photos")
   end
 
   test "a photo that can't be read is turned away", %{conn: conn} do
