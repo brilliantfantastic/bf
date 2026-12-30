@@ -4,15 +4,22 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
 
   Two steps on one page, made for a phone:
 
-    * **Compose:** the text, the Bluesky and LinkedIn switches, and the
-      Bluesky thread split, shown as the text is written. The last link
-      gets a card, fetched in the background, which the admin can remove.
-    * **Review:** exactly what each platform gets and the site page.
+    * **Compose:** the text, up to 4 photos with alt text, the Bluesky
+      and LinkedIn switches, and the Bluesky thread split, shown as the
+      text is written. The last link gets a card, fetched in the
+      background, which the admin can remove.
+    * **Review:** the site page first, then exactly what each platform
+      gets.
       Confirm publishes it (see `BrilliantFantastic.Thoughts.publish/2`).
 
   Bluesky posts show their links, hashtags and mentions as Bluesky will.
   Mentions are looked up in the background when the admin reviews, so a
   handle that doesn't exist stays plain, as it will on Bluesky.
+
+  Photos upload through the server, JPEG only, so Safari converts an
+  iPhone's HEIC. Each one is processed and stored as soon as it arrives
+  (see `BrilliantFantastic.Thoughts.Photo`), so the review shows the very
+  JPEG that's published. Every photo needs alt text before review.
 
   The switches start as they were on the last Thought. A platform whose
   connection needs renewing is off, with a link to reconnect it.
@@ -21,8 +28,13 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
 
   import BrilliantFantasticWeb.ThoughtComponents, only: [logbook_show: 1]
 
+  require Logger
+
   alias BrilliantFantastic.{Connections, Media, Thoughts}
-  alias BrilliantFantastic.Thoughts.{LinkCard, LinkPreview, Text, Thought}
+  alias BrilliantFantastic.Thoughts.{Image, LinkCard, LinkPreview, Photo, Text, Thought}
+
+  @max_photos 4
+  @max_photo_bytes 20_000_000
 
   @impl true
   def mount(_params, _session, socket) do
@@ -41,8 +53,20 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
        card_url: nil,
        card_loading?: false,
        dismissed: MapSet.new(),
+       # Each photo as it's stored: %{id, status: :storing | :ready, key,
+       # width, height, alt}, in the order they were added.
+       photos: [],
+       photo_error: nil,
        # Handle => DID, or nil for no such account. Filled in on review.
        handles: %{}
+     )
+     |> allow_upload(:photos,
+       # JPEG only, and named first: Safari converts a chosen HEIC to it.
+       accept: ~w(image/jpeg .jpg .jpeg),
+       max_entries: @max_photos,
+       max_file_size: @max_photo_bytes,
+       auto_upload: true,
+       progress: &handle_progress/3
      )
      |> put_body("")}
   end
@@ -59,8 +83,22 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   ## Events
 
   @impl true
-  def handle_event("change", %{"thought" => %{"body" => body}}, socket) do
-    {:noreply, socket |> put_body(body) |> maybe_fetch_card()}
+  def handle_event("change", %{"thought" => %{"body" => body}} = params, socket) do
+    {:noreply,
+     socket
+     |> put_alts(params["photos"] || %{})
+     |> put_body(body)
+     |> limit_photos()
+     |> maybe_fetch_card()}
+  end
+
+  def handle_event("remove_photo", %{"id" => id}, socket) do
+    photos = Enum.reject(socket.assigns.photos, &(&1.id == id))
+    {:noreply, socket |> assign(photos: photos, photo_error: nil) |> put_previews()}
+  end
+
+  def handle_event("cancel_upload", %{"ref" => ref}, socket) do
+    {:noreply, cancel_upload(socket, :photos, ref)}
   end
 
   def handle_event("toggle", %{"platform" => platform}, socket) do
@@ -112,7 +150,11 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   end
 
   def handle_event("confirm", _params, socket) do
-    attrs = %{body: socket.assigns.body, link_card: card_attrs(socket.assigns.card)}
+    attrs = %{
+      body: socket.assigns.body,
+      link_card: card_attrs(socket.assigns.card),
+      images: Enum.map(socket.assigns.photos, &image_attrs/1)
+    }
 
     case socket.assigns.ready? && Thoughts.publish(attrs, MapSet.to_list(socket.assigns.on)) do
       {:ok, thought} ->
@@ -154,6 +196,84 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
 
   def handle_async(:handles, {:exit, _reason}, socket), do: {:noreply, socket}
 
+  def handle_async({:photo, id}, result, socket) do
+    socket =
+      case result do
+        {:ok, {:ok, stored}} ->
+          update_photo(socket, id, &Map.merge(&1, Map.put(stored, :status, :ready)))
+
+        {:ok, {:error, :unreadable}} ->
+          drop_photo(socket, id, "A photo couldn't be read. Choose a JPEG.")
+
+        failed ->
+          Logger.warning("Couldn't store a photo: #{inspect(failed)}")
+          drop_photo(socket, id, "A photo couldn't be uploaded. Try it again.")
+      end
+
+    {:noreply, put_previews(socket)}
+  end
+
+  ## Photos
+
+  # A finished upload is read, then processed and stored in the
+  # background, while the admin writes its alt text.
+  defp handle_progress(:photos, %{done?: true} = entry, socket) do
+    if length(socket.assigns.photos) >= @max_photos do
+      {:noreply, cancel_upload(socket, :photos, entry.ref)}
+    else
+      bytes =
+        consume_uploaded_entry(socket, entry, fn %{path: path} -> {:ok, File.read!(path)} end)
+
+      photo = %{id: entry.ref, status: :storing, key: nil, width: nil, height: nil, alt: ""}
+
+      {:noreply,
+       socket
+       |> assign(photos: socket.assigns.photos ++ [photo], photo_error: nil)
+       |> put_previews()
+       |> start_async({:photo, entry.ref}, fn -> Photo.store(bytes) end)}
+    end
+  end
+
+  defp handle_progress(:photos, _entry, socket), do: {:noreply, socket}
+
+  # Uploads past the limit, counting photos already added, are cancelled.
+  defp limit_photos(socket) do
+    room = @max_photos - length(socket.assigns.photos)
+
+    socket.assigns.uploads.photos.entries
+    |> Enum.drop(max(room, 0))
+    |> Enum.reduce(socket, &cancel_upload(&2, :photos, &1.ref))
+  end
+
+  defp put_alts(socket, alts) do
+    photos =
+      Enum.map(socket.assigns.photos, fn photo ->
+        case alts[photo.id] do
+          %{"alt" => alt} -> %{photo | alt: alt}
+          _missing -> photo
+        end
+      end)
+
+    assign(socket, :photos, photos)
+  end
+
+  defp update_photo(socket, id, fun) do
+    photos = Enum.map(socket.assigns.photos, &if(&1.id == id, do: fun.(&1), else: &1))
+    assign(socket, :photos, photos)
+  end
+
+  defp drop_photo(socket, id, message) do
+    assign(socket,
+      photos: Enum.reject(socket.assigns.photos, &(&1.id == id)),
+      photo_error: message
+    )
+  end
+
+  defp photos_ready?(photos),
+    do: Enum.all?(photos, &(&1.status == :ready and String.trim(&1.alt) != ""))
+
+  defp image_attrs(photo), do: Map.take(photo, [:key, :alt, :width, :height])
+
   ## State
 
   defp put_body(socket, body) do
@@ -193,8 +313,11 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       thread: Text.Bluesky.thread(body, card_url),
       linkedin: linkedin,
       linkedin_over?: linkedin_over?,
-      # Something to say, and short enough for every platform switched on.
-      ready?: String.trim(body) != "" and not ("linkedin" in socket.assigns.on and linkedin_over?)
+      # Something to say, short enough for every platform switched on, and
+      # every photo stored, with alt text.
+      ready?:
+        String.trim(body) != "" and not ("linkedin" in socket.assigns.on and linkedin_over?) and
+          photos_ready?(socket.assigns.photos)
     )
   end
 
@@ -240,7 +363,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       body: assigns.body,
       published_at: DateTime.utc_now(:second),
       link_card: assigns.card && struct(LinkCard, card_attrs(assigns.card)),
-      images: [],
+      images: Enum.map(assigns.photos, &struct(Image, image_attrs(&1))),
       echoes: [],
       follows: nil
     }
@@ -273,6 +396,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
               <p class="mt-1 text-xs text-base-content/60">
                 A line with only <code>---</code> starts a new Bluesky post.
               </p>
+
+              <.photos photos={@photos} upload={@uploads.photos} error={@photo_error} />
             </.form>
 
             <div id="link-card-slot">
@@ -340,6 +465,13 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
             <p :if={"linkedin" in @on and @linkedin_over?} class="text-sm text-error">
               Too long for LinkedIn.
             </p>
+            <p
+              :if={not photos_ready?(@photos)}
+              id="photos-not-ready"
+              class="text-sm text-base-content/70"
+            >
+              {photos_waiting(@photos)}
+            </p>
             <button
               id="review-button"
               type="submit"
@@ -359,6 +491,13 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           <:subtitle>Exactly what goes out. Publish sends it; there's no undo.</:subtitle>
         </.header>
 
+        <.review_section id="review-site" platform="site">
+          <:title>bf.lol/thoughts/{@number}</:title>
+          <div class="composer-site-preview overflow-hidden rounded-box border border-base-300">
+            <.logbook_show thought={@thought} chain={[@thought]} />
+          </div>
+        </.review_section>
+
         <.review_section :if={"bluesky" in @on} id="review-bluesky" platform="bluesky">
           <:title>Bluesky</:title>
           <ol class="space-y-0 overflow-hidden rounded-box border border-base-300">
@@ -372,7 +511,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
                 <span class="text-base-content/50">· {index}/{length(@thread)}</span>
               </p>
               <p class="whitespace-pre-wrap"><.bluesky_text text={post} handles={@handles} /></p>
-              <div :if={@card && index == card_post(@thread, @card)} class="mt-3">
+              <.review_photos :if={index == 1} id="review-bluesky-photos" photos={@photos} />
+              <div :if={@card && @photos == [] && index == card_post(@thread, @card)} class="mt-3">
                 <.card card={@card} />
               </div>
             </li>
@@ -384,14 +524,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           <div class="rounded-box border border-base-300 p-4">
             <p class="mb-2 text-sm font-semibold">{@connections["linkedin"].account}</p>
             <p class="whitespace-pre-wrap">{@linkedin}</p>
-            <div :if={@card} class="mt-3"><.card card={@card} /></div>
-          </div>
-        </.review_section>
-
-        <.review_section id="review-site" platform="site">
-          <:title>bf.lol/thoughts/{@number}</:title>
-          <div class="composer-site-preview overflow-hidden rounded-box border border-base-300">
-            <.logbook_show thought={@thought} chain={[@thought]} />
+            <.review_photos id="review-linkedin-photos" photos={@photos} />
+            <div :if={@card && @photos == []} class="mt-3"><.card card={@card} /></div>
           </div>
         </.review_section>
 
@@ -427,6 +561,105 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     do: "#{div(n, 1000)},#{n |> rem(1000) |> Integer.to_string() |> String.pad_leading(3, "0")}"
 
   defp format_count(n), do: Integer.to_string(n)
+
+  defp photos_waiting(photos) do
+    if Enum.any?(photos, &(&1.status == :storing)),
+      do: "Uploading photos…",
+      else: "Every photo needs alt text."
+  end
+
+  attr :photos, :list, required: true
+  attr :upload, Phoenix.LiveView.UploadConfig, required: true
+  attr :error, :string, default: nil
+
+  # The photos: each one stored, or on its way, with its alt text, and a
+  # button to add more while there's room.
+  defp photos(assigns) do
+    assigns =
+      assign(assigns,
+        room?:
+          length(assigns.photos) + length(assigns.upload.entries) < assigns.upload.max_entries,
+        errors:
+          Enum.map(upload_errors(assigns.upload), &upload_error/1) ++
+            for(
+              entry <- assigns.upload.entries,
+              error <- upload_errors(assigns.upload, entry),
+              do: upload_error(error)
+            )
+      )
+
+    ~H"""
+    <div id="photos" class="mt-4 space-y-3" phx-drop-target={@upload.ref}>
+      <ul :if={@photos != [] or @upload.entries != []} id="photo-list" class="composer-photos">
+        <li :for={photo <- @photos} id={"photo-#{photo.id}"} class="composer-photo">
+          <div class="composer-photo-frame">
+            <img :if={photo.key} src={Media.url(photo.key)} alt="" />
+            <span :if={photo.status == :storing} class="composer-photo-busy">
+              <.icon name="hero-arrow-path" class="size-5 animate-spin" />
+              <span class="sr-only">Uploading</span>
+            </span>
+            <button
+              id={"remove-photo-#{photo.id}"}
+              type="button"
+              phx-click="remove_photo"
+              phx-value-id={photo.id}
+              class="btn btn-circle btn-xs absolute top-1.5 right-1.5 shadow"
+              aria-label="Remove this photo"
+            >
+              <.icon name="hero-x-mark" class="size-4" />
+            </button>
+          </div>
+          <label for={"photo-alt-#{photo.id}"} class="sr-only">Alt text</label>
+          <textarea
+            id={"photo-alt-#{photo.id}"}
+            name={"photos[#{photo.id}][alt]"}
+            rows="2"
+            phx-debounce="400"
+            placeholder="Describe the photo"
+            class={[
+              "w-full resize-none rounded-field border bg-base-100 p-2 text-sm transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20",
+              if(String.trim(photo.alt) == "", do: "border-warning/70", else: "border-base-300")
+            ]}
+          >{photo.alt}</textarea>
+        </li>
+        <li :for={entry <- @upload.entries} id={"upload-#{entry.ref}"} class="composer-photo">
+          <div class="composer-photo-frame">
+            <.live_img_preview entry={entry} />
+            <span class="composer-photo-busy">
+              <span class="radial-progress text-xs" style={"--value:#{entry.progress};--size:2.5rem"}>
+                {entry.progress}%
+              </span>
+            </span>
+            <button
+              type="button"
+              phx-click="cancel_upload"
+              phx-value-ref={entry.ref}
+              class="btn btn-circle btn-xs absolute top-1.5 right-1.5 shadow"
+              aria-label="Cancel this upload"
+            >
+              <.icon name="hero-x-mark" class="size-4" />
+            </button>
+          </div>
+        </li>
+      </ul>
+
+      <p :for={error <- Enum.uniq(@errors)} class="text-sm text-error">{error}</p>
+      <p :if={@error} id="photo-error" class="text-sm text-error">{@error}</p>
+
+      <%!-- The input stays while there's no room, so uploads in flight finish. --%>
+      <label id="add-photos" class={["btn btn-sm btn-outline gap-2", not @room? && "hidden"]}>
+        <.icon name="hero-photo" class="size-4" /> Add photos
+        <span class="text-xs font-normal text-base-content/60">up to {@upload.max_entries}</span>
+        <.live_file_input upload={@upload} class="sr-only" />
+      </label>
+    </div>
+    """
+  end
+
+  defp upload_error(:too_large), do: "A photo is over 20 MB."
+  defp upload_error(:not_accepted), do: "Photos must be JPEGs."
+  defp upload_error(:too_many_files), do: "A Thought can have up to 4 photos."
+  defp upload_error(error), do: "A photo couldn't be added (#{error})."
 
   attr :platform, :string, required: true
   attr :on, :boolean, required: true
@@ -514,6 +747,27 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           <.icon name="hero-globe-alt" class="size-3.5" /> {Text.site(@card.url)}
         </p>
       </div>
+    </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :photos, :list, required: true
+
+  # The photos as a post in the review shows them, none if there are none.
+  defp review_photos(assigns) do
+    ~H"""
+    <div
+      :if={@photos != []}
+      id={@id}
+      class={["mt-3 grid gap-1", length(@photos) > 1 && "grid-cols-2"]}
+    >
+      <img
+        :for={photo <- @photos}
+        src={Media.url(photo.key)}
+        alt={photo.alt}
+        class="aspect-square w-full rounded-field object-cover"
+      />
     </div>
     """
   end
