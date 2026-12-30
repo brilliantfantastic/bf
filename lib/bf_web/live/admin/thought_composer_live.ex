@@ -12,6 +12,10 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       gets, each with its switch, so a platform can be turned on or off
       without going back. Confirm publishes it (see `BrilliantFantastic.Thoughts.publish/2`).
 
+  Each Echo is drawn as its platform shows it (see
+  `BrilliantFantasticWeb.EchoPreviews`), with the connected account's name
+  and picture: compact beside the text, and in full in the review.
+
   Bluesky posts show their links, hashtags and mentions as Bluesky will.
   Mentions are looked up in the background when the admin reviews, so a
   handle that doesn't exist stays plain, as it will on Bluesky.
@@ -38,6 +42,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   use BrilliantFantasticWeb, :live_view
 
   import BrilliantFantasticWeb.ThoughtComponents, only: [logbook_show: 1]
+  import BrilliantFantasticWeb.EchoPreviews
 
   require Logger
 
@@ -174,9 +179,11 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   end
 
   # The Thought this one follows up on, and whether the follow-up replies
-  # to it on Bluesky and comments on LinkedIn.
+  # to it on Bluesky and comments on LinkedIn, where the comment goes on
+  # the chain's first post.
   defp put_follows(socket, follows) do
     followed = follows && %Thought{follows_id: follows.id}
+    bluesky_reply? = followed != nil and Thoughts.followed_echo(followed, "bluesky") != nil
     on_linkedin = followed && Thoughts.followed_echo(followed, "linkedin")
 
     # A comment once the LinkedIn connection may comment; until then, a
@@ -187,9 +194,10 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
 
     assign(socket,
       follows: follows,
-      bluesky_reply?: followed != nil and Thoughts.followed_echo(followed, "bluesky") != nil,
+      bluesky_reply?: bluesky_reply?,
       linkedin_comment?: linkedin_comment?,
-      linkedin_follows_url: if(on_linkedin && not linkedin_comment?, do: on_linkedin.url)
+      linkedin_follows_url: if(on_linkedin && not linkedin_comment?, do: on_linkedin.url),
+      linkedin_root: if(linkedin_comment?, do: follows |> Thoughts.chain() |> hd())
     )
   end
 
@@ -198,7 +206,26 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
 
     %{
       reconnect?: Connections.reconnect_needed?(connection),
-      account: connection && connection.account_name
+      account: account(platform, connection)
+    }
+  end
+
+  # The account as the previews show it: its name, handle and picture.
+  defp account(_platform, nil), do: %{name: "You", handle: nil, avatar: nil}
+
+  defp account("bluesky", connection) do
+    %{
+      name: connection.display_name || connection.account_name,
+      handle: connection.account_name,
+      avatar: connection.avatar_url
+    }
+  end
+
+  defp account(_platform, connection) do
+    %{
+      name: connection.display_name || connection.account_name,
+      handle: nil,
+      avatar: connection.avatar_url
     }
   end
 
@@ -604,7 +631,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
               on={platform in @on}
               reconnect?={@connections[platform].reconnect?}
               note={note(platform, assigns)}
-              preview?={platform == "bluesky" and @thread != []}
+              preview?={if(platform == "bluesky", do: @thread != [], else: String.trim(@body) != "")}
             >
               <.reply_note
                 :if={platform == "bluesky" and @follows}
@@ -612,34 +639,36 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
                 follows={@follows}
                 reply?={@bluesky_reply?}
               />
-              <ol
+              <.bluesky_thread
                 :if={platform == "bluesky"}
                 id="bluesky-split"
-                class="bsky-thread"
-              >
-                <li :for={{post, index} <- Enum.with_index(@thread, 1)} id={"bluesky-split-#{index}"}>
-                  <p class="whitespace-pre-wrap text-sm" phx-no-format><.bluesky_text text={post} handles={@handles} /></p>
-                  <p
-                    :if={@photos != [] and index == 1}
-                    id="bluesky-split-photos"
-                    class="mt-2 flex items-center gap-1.5 text-xs text-base-content/60"
-                  >
-                    <.icon name="hero-photo" class="size-3.5" />
-                    {photo_count(@photos)}
-                  </p>
-                  <p
-                    :if={@platform_card && index == card_post(@thread, @platform_card)}
-                    id="bluesky-split-card"
-                    class="mt-2 flex items-center gap-1.5 text-xs text-base-content/60"
-                  >
-                    <.icon name="hero-link" class="size-3.5" />
-                    Link card · {Text.site(@platform_card.url)}
-                  </p>
-                  <span class="mt-1 block text-right text-xs text-base-content/50">
-                    {String.length(post)}/{Text.Bluesky.limit()}
-                  </span>
-                </li>
-              </ol>
+                prefix="bluesky-split"
+                compact
+                account={@connections["bluesky"].account}
+                thread={@thread}
+                handles={@handles}
+                photos={@photos}
+                card={@platform_card}
+                card_post={@platform_card && card_post(@thread, @platform_card)}
+              />
+              <%= if platform == "linkedin" do %>
+                <.linkedin_comment
+                  :if={@linkedin_comment?}
+                  prefix="linkedin-preview"
+                  compact
+                  account={@connections["linkedin"].account}
+                  text={@linkedin}
+                />
+                <.linkedin_post
+                  :if={not @linkedin_comment?}
+                  prefix="linkedin-preview"
+                  compact
+                  account={@connections["linkedin"].account}
+                  text={@linkedin}
+                  photos={@photos}
+                  card={@platform_card}
+                />
+              <% end %>
             </.switch>
           </fieldset>
         </div>
@@ -715,30 +744,18 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
             reply?={@bluesky_reply?}
             class="mb-2"
           />
-          <ol
+          <.bluesky_thread
             :if={"bluesky" in @on}
-            class="space-y-0 overflow-hidden rounded-box border border-base-300"
-          >
-            <li
-              :for={{post, index} <- Enum.with_index(@thread, 1)}
-              id={"review-bluesky-#{index}"}
-              class="border-base-300 p-4 not-last:border-b"
-            >
-              <p class="mb-1 text-sm">
-                <span class="font-semibold">@{@connections["bluesky"].account}</span>
-                <span class="text-base-content/50">· {index}/{length(@thread)}</span>
-              </p>
-              <p class="whitespace-pre-wrap"><.bluesky_text text={post} handles={@handles} /></p>
-              <.review_photos
-                :if={@photos != [] and index == 1}
-                id="review-bluesky-photos"
-                photos={@photos}
-              />
-              <div :if={@platform_card && index == card_post(@thread, @platform_card)} class="mt-3">
-                <.card card={@platform_card} />
-              </div>
-            </li>
-          </ol>
+            id="review-bluesky-thread"
+            prefix="review-bluesky"
+            account={@connections["bluesky"].account}
+            thread={@thread}
+            handles={@handles}
+            photos={@photos}
+            card={@platform_card}
+            card_post={@platform_card && card_post(@thread, @platform_card)}
+            parent={if(@bluesky_reply?, do: @follows)}
+          />
         </.review_section>
 
         <.review_section
@@ -774,18 +791,21 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
             <.icon name="hero-link" class="size-3.5" />
             A post of its own, ending with a link to #{@follows.number}'s post on LinkedIn.
           </p>
-          <div :if={"linkedin" in @on} class="rounded-box border border-base-300 p-4">
-            <p class="mb-2 text-sm font-semibold">{@connections["linkedin"].account}</p>
-            <p class="whitespace-pre-wrap">{@linkedin}</p>
-            <.review_photos
-              :if={@photos != [] and not @linkedin_comment?}
-              id="review-linkedin-photos"
-              photos={@photos}
-            />
-            <div :if={@platform_card && not @linkedin_comment?} class="mt-3">
-              <.card card={@platform_card} />
-            </div>
-          </div>
+          <.linkedin_comment
+            :if={"linkedin" in @on and @linkedin_comment?}
+            prefix="review-linkedin"
+            account={@connections["linkedin"].account}
+            text={@linkedin}
+            root={@linkedin_root}
+          />
+          <.linkedin_post
+            :if={"linkedin" in @on and not @linkedin_comment?}
+            prefix="review-linkedin"
+            account={@connections["linkedin"].account}
+            text={@linkedin}
+            photos={@photos}
+            card={@platform_card}
+          />
         </.review_section>
 
         <div class="fixed inset-x-0 bottom-0 z-30 border-t border-base-300 bg-base-100/90 px-4 py-3 backdrop-blur">
@@ -823,26 +843,6 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     do: "#{div(n, 1000)},#{n |> rem(1000) |> Integer.to_string() |> String.pad_leading(3, "0")}"
 
   defp format_count(n), do: Integer.to_string(n)
-
-  defp photo_count([_]), do: "1 photo"
-  defp photo_count(photos), do: "#{length(photos)} photos"
-
-  attr :id, :string, required: true
-  attr :photos, :list, required: true
-
-  # The photos as a platform shows them on a post: a grid, alt text on each.
-  defp review_photos(assigns) do
-    ~H"""
-    <ul
-      id={@id}
-      class={["review-photos mt-3", "review-photos-#{length(@photos)}"]}
-    >
-      <li :for={photo <- @photos}>
-        <img src={Media.url(photo.key)} alt={photo.alt} />
-      </li>
-    </ul>
-    """
-  end
 
   defp photos_waiting(photos) do
     if Enum.any?(photos, &(&1.status == :storing)),
@@ -1195,41 +1195,4 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     </span>
     """
   end
-
-  attr :text, :string, required: true
-  attr :handles, :map, required: true
-
-  # A Bluesky post with its links, hashtags and mentions marked as they'll
-  # be sent. On one line, because it's shown with whitespace-pre-wrap.
-  defp bluesky_text(assigns) do
-    assigns =
-      assign(assigns, :segments, Text.Bluesky.segments(assigns.text, &assigns.handles[&1]))
-
-    ~H"""
-    <span
-      :for={segment <- @segments}
-      class={segment_class(segment, @handles)}
-      title={segment_title(segment, @handles)}
-      phx-no-format
-    >{segment_text(segment)}</span>
-    """
-  end
-
-  # A handle is called out from the start. Once it's looked up and no
-  # account has it, it's marked as going out as plain text.
-  defp segment_class({:handle, text}, handles),
-    do: if(missing?(text, handles), do: "bsky-mark bsky-mark-missing", else: "bsky-mark")
-
-  defp segment_class({_kind, _text}, _handles), do: "bsky-mark"
-  defp segment_class(_text, _handles), do: nil
-
-  defp segment_title({:handle, text}, handles),
-    do: if(missing?(text, handles), do: "No Bluesky account has this handle; sent as plain text")
-
-  defp segment_title(_segment, _handles), do: nil
-
-  defp missing?("@" <> handle, handles), do: Map.has_key?(handles, handle)
-
-  defp segment_text({_kind, text}), do: text
-  defp segment_text(text), do: text
 end

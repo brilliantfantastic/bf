@@ -4105,47 +4105,182 @@ div:hover > .nav-available-sign {
   .composer-photo-frame img { animation: none; }
 }
 
-/* Photos on a post in the review, laid out as the platforms do: one
-   alone, two side by side, three with the first tall, four in a grid. */
-.review-photos {
+/* Echo previews (BrilliantFantasticWeb.EchoPreviews): each platform's
+   post, drawn from what will be sent. They take the theme's colours, so
+   they read on either theme, and keep each platform's shapes. */
+
+.echo-avatar {
+  flex: none;
+  border-radius: 9999px;
+  object-fit: cover;
+  background: var(--color-base-300);
+}
+
+.echo-avatar-initial {
+  display: inline-grid;
+  place-items: center;
+  font-weight: 600;
+  color: var(--color-base-content);
+}
+
+/* A photo or card standing in on one line, in the compact previews. */
+.echo-chip {
+  margin-top: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+  color: color-mix(in oklch, var(--color-base-content) 60%, transparent);
+}
+
+/* Bluesky: a thread of posts, each avatar joined to the next by a line
+   in the gutter. */
+.bsky-feed {
+  overflow: hidden;
+  border: 1px solid var(--color-base-300);
+  border-radius: var(--radius-box);
+  background: var(--color-base-100);
+}
+
+.bsky-post {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0.625rem;
+  padding: 0.75rem 1rem 0;
+}
+
+.bsky-post:last-child { padding-bottom: 0.75rem; }
+.bsky-post-parent { opacity: 0.6; }
+
+.bsky-gutter { display: flex; flex-direction: column; align-items: center; }
+
+.bsky-line {
+  flex: 1;
+  width: 2px;
+  min-height: 0.75rem;
+  margin-top: 0.25rem;
+  border-radius: 1px;
+  background: var(--color-base-300);
+}
+
+.bsky-post > div:last-child { padding-bottom: 0.75rem; }
+.bsky-post:last-child > div:last-child { padding-bottom: 0; }
+
+.bsky-feed-compact { border: 0; background: transparent; }
+.bsky-feed-compact .bsky-post { padding-inline: 0; font-size: 0.875rem; }
+.bsky-feed-compact .bsky-post:first-child { padding-top: 0; }
+.bsky-feed-compact .bsky-post:last-child { padding-bottom: 0; }
+.bsky-feed-compact .echo-avatar { width: 2rem; height: 2rem; }
+.bsky-feed-compact .bsky-post { grid-template-columns: 2rem minmax(0, 1fr); }
+
+.bsky-actions {
+  display: flex;
+  justify-content: space-between;
+  max-width: 16rem;
+  margin-top: 0.625rem;
+  color: color-mix(in oklch, var(--color-base-content) 50%, transparent);
+}
+
+/* Bluesky's photos: rounded, one at its own shape, two side by side,
+   three with the first tall, four in a grid. */
+.bsky-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin-top: 0.625rem;
+  overflow: hidden;
+  border-radius: 0.75rem;
+}
+
+.bsky-photos li { overflow: hidden; }
+.bsky-photos img { width: 100%; height: 100%; object-fit: cover; }
+.bsky-photos-1 { grid-template-columns: 1fr; }
+.bsky-photos-1 img { max-height: 28rem; height: auto; }
+.bsky-photos-2 li { aspect-ratio: 1; }
+.bsky-photos-3 { grid-template-rows: repeat(2, minmax(0, 1fr)); aspect-ratio: 3 / 2; }
+.bsky-photos-3 li:first-child { grid-row: span 2; }
+.bsky-photos-4 li { aspect-ratio: 3 / 2; }
+
+.bsky-card {
+  margin-top: 0.625rem;
+  overflow: hidden;
+  border: 1px solid var(--color-base-300);
+  border-radius: 0.75rem;
+}
+
+/* LinkedIn: a white card, with the photos and article edge to edge. */
+.li-post {
+  overflow: hidden;
+  border: 1px solid var(--color-base-300);
+  border-radius: 0.5rem;
+  background: var(--color-base-100);
+}
+
+.li-post-compact { border: 0; background: transparent; font-size: 0.875rem; }
+.li-post-compact > div:first-child,
+.li-post-compact > p,
+.li-post-compact > div { padding-inline: 0; }
+.li-post-compact > div:first-child { padding-top: 0; }
+.li-post-compact .echo-avatar.size-12 { width: 2.5rem; height: 2.5rem; }
+
+.li-see-more {
+  margin-left: 0.25rem;
+  cursor: pointer;
+  color: color-mix(in oklch, var(--color-base-content) 60%, transparent);
+}
+
+.li-see-more:hover { color: #0a66c2; text-decoration: underline; }
+
+/* LinkedIn's photos: one alone, two side by side, then one across the
+   top with the rest in a row beneath. */
+.li-photos {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
+}
+
+.li-photos img { width: 100%; height: 100%; object-fit: cover; }
+.li-photos-1 { grid-template-columns: 1fr; }
+.li-photos-1 img { max-height: 32rem; height: auto; }
+.li-photos-2 li { aspect-ratio: 1; }
+.li-photos-3 li:first-child { grid-column: span 2; aspect-ratio: 16 / 9; }
+.li-photos-3 li:not(:first-child) { aspect-ratio: 1; }
+.li-photos-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.li-photos-4 li:first-child { grid-column: span 3; aspect-ratio: 16 / 9; }
+.li-photos-4 li:not(:first-child) { aspect-ratio: 1; }
+
+.li-card {
+  display: flex;
+  margin: 0 1rem 0.75rem;
   overflow: hidden;
-  border-radius: var(--radius-box);
+  border: 1px solid var(--color-base-300);
+  border-radius: 0.5rem;
+  background: var(--color-base-200);
 }
 
-.review-photos img { width: 100%; height: 100%; object-fit: cover; }
-.review-photos-1 { grid-template-columns: 1fr; }
-.review-photos-1 img { max-height: 28rem; }
-.review-photos-2 li, .review-photos-4 li { aspect-ratio: 1; }
-.review-photos-3 { grid-template-rows: repeat(2, minmax(0, 1fr)); aspect-ratio: 3 / 2; }
-.review-photos-3 li:first-child { grid-row: span 2; }
-
-/* A Bluesky thread: each post hangs off the one above on a thread line. */
-.bsky-thread { display: grid; gap: 0.75rem; }
-.bsky-thread > li { position: relative; padding-left: 1.25rem; }
-
-.bsky-thread > li::before {
-  content: "";
-  position: absolute;
-  top: 0.4rem;
-  left: 0.125rem;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: #1185fe;
+.li-actions {
+  display: flex;
+  justify-content: space-around;
+  margin-inline: 1rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--color-base-300);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: color-mix(in oklch, var(--color-base-content) 60%, transparent);
 }
 
-.bsky-thread > li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 1.15rem;
-  bottom: -0.6rem;
-  left: calc(0.375rem - 1px);
-  width: 2px;
-  border-radius: 1px;
-  background: color-mix(in oklch, #1185fe 35%, transparent);
+.li-actions span { display: flex; align-items: center; gap: 0.25rem; }
+
+.li-root {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-base-300);
+  opacity: 0.6;
+}
+
+.li-bubble {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0 0.5rem 0.5rem 0.5rem;
+  background: var(--color-base-200);
 }
 
 /* Links, hashtags and mentions in a Bluesky preview, underlined in

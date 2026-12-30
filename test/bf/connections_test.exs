@@ -10,21 +10,33 @@ defmodule BrilliantFantastic.ConnectionsTest do
   describe "connect_bluesky/0" do
     test "signs in with the handle and app password and saves the session" do
       Req.Test.stub(AtProto, fn conn ->
-        assert conn.host == "bsky.social"
-        assert conn.request_path == "/xrpc/com.atproto.server.createSession"
-        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        case {conn.host, conn.request_path} do
+          {"bsky.social", "/xrpc/com.atproto.server.createSession"} ->
+            {:ok, body, conn} = Plug.Conn.read_body(conn)
 
-        assert Jason.decode!(body) == %{
-                 "identifier" => "bf.lol",
-                 "password" => "test-app-password"
-               }
+            assert Jason.decode!(body) == %{
+                     "identifier" => "bf.lol",
+                     "password" => "test-app-password"
+                   }
 
-        Req.Test.json(conn, bluesky_session_body())
+            Req.Test.json(conn, bluesky_session_body())
+
+          {"pds.example.com", "/xrpc/app.bsky.actor.getProfile"} ->
+            assert conn.query_params == %{"actor" => "did:plc:jamie"}
+            assert [<<"Bearer ", _jwt::binary>>] = Plug.Conn.get_req_header(conn, "authorization")
+
+            Req.Test.json(conn, %{
+              "displayName" => "Brilliant Fantastic",
+              "avatar" => "https://cdn.bsky.app/img/avatar/plain/did:plc:jamie/abc@jpeg"
+            })
+        end
       end)
 
       assert {:ok, connection} = Connections.connect_bluesky()
       assert connection.account_id == "did:plc:jamie"
       assert connection.account_name == "bf.lol"
+      assert connection.display_name == "Brilliant Fantastic"
+      assert connection.avatar_url =~ "cdn.bsky.app"
       assert connection.expires_at == nil
 
       saved = Connections.get_connection(:bluesky)
@@ -40,6 +52,20 @@ defmodule BrilliantFantastic.ConnectionsTest do
       assert {:ok, connection} = Connections.connect_bluesky()
       assert connection.id == old.id
       refute Connections.get_connection(:bluesky).credentials["access_jwt"] == "old"
+    end
+
+    test "connects without a profile when it can't be read" do
+      Req.Test.stub(AtProto, fn conn ->
+        case conn.request_path do
+          "/xrpc/com.atproto.server.createSession" -> Req.Test.json(conn, bluesky_session_body())
+          "/xrpc/app.bsky.actor.getProfile" -> Plug.Conn.send_resp(conn, 502, "")
+        end
+      end)
+
+      assert {:ok, connection} = Connections.connect_bluesky()
+      assert connection.account_name == "bf.lol"
+      assert connection.display_name == nil
+      assert connection.avatar_url == nil
     end
 
     test "reports a refused app password" do
@@ -142,7 +168,12 @@ defmodule BrilliantFantastic.ConnectionsTest do
 
           {"api.linkedin.com", "/v2/userinfo"} ->
             assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer linkedin-token"]
-            Req.Test.json(conn, %{"sub" => "abc123", "name" => "Jamie Wright"})
+
+            Req.Test.json(conn, %{
+              "sub" => "abc123",
+              "name" => "Jamie Wright",
+              "picture" => "https://media.licdn.com/dms/image/abc"
+            })
         end
       end)
 
@@ -152,6 +183,8 @@ defmodule BrilliantFantastic.ConnectionsTest do
       assert connection.account_id == "urn:li:person:abc123"
       assert connection.account_name == "Jamie Wright"
       assert connection.credentials["scope"] == "openid,profile,w_member_social"
+      assert connection.display_name == "Jamie Wright"
+      assert connection.avatar_url == "https://media.licdn.com/dms/image/abc"
       assert connection.expires_at == ~U[2027-02-21 12:00:00Z]
 
       assert Connections.get_connection(:linkedin).credentials == %{

@@ -75,7 +75,7 @@ defmodule BrilliantFantastic.Connections.LinkedIn do
     |> handle()
   end
 
-  @doc ~s|The signed-in member: `"sub"` (their member ID) and `"name"`.|
+  @doc ~s|The signed-in member: `"sub"` (their member ID), `"name"` and `"picture"` (a URL).|
   @spec userinfo(String.t()) :: {:ok, map()} | {:error, term()}
   def userinfo(access_token) do
     req()
