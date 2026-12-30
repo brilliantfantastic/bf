@@ -11,6 +11,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerPhotosTest do
 
   setup do
     bluesky_connection_fixture()
+    linkedin_connection_fixture()
     test = self()
 
     Req.Test.stub(Tigris, fn conn ->
@@ -90,6 +91,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerPhotosTest do
     assert has_element?(lv, ~s|#review-site img[alt="The first"]|)
     assert has_element?(lv, ~s|#review-site img[alt="The second"]|)
     assert has_element?(lv, "#review-bluesky-no-photos")
+    assert has_element?(lv, ~s|#review-linkedin-photos img[alt="The first"]|)
+    assert has_element?(lv, ~s|#review-linkedin-photos img[alt="The second"]|)
 
     {:ok, _lv, _html} =
       lv |> element("#confirm-button") |> render_click() |> follow_redirect(conn)

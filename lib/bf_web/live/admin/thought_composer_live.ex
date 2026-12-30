@@ -10,8 +10,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       background, which the admin can remove.
     * **Review:** exactly what each platform gets and the site page.
       Confirm publishes it (see `BrilliantFantastic.Thoughts.publish/2`).
-      Photos go to the site only for now: the Bluesky and LinkedIn
-      previews say so when there are any.
+      Bluesky doesn't get photos yet, and its preview says so when there
+      are any.
 
   Bluesky posts show their links, hashtags and mentions as Bluesky will.
   Mentions are looked up in the background when the admin reviews, so a
@@ -518,9 +518,20 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           <div class="rounded-box border border-base-300 p-4">
             <p class="mb-2 text-sm font-semibold">{@connections["linkedin"].account}</p>
             <p class="whitespace-pre-wrap">{@linkedin}</p>
+            <div
+              :if={@photos != []}
+              id="review-linkedin-photos"
+              class={["mt-3 grid gap-1", length(@photos) > 1 && "grid-cols-2"]}
+            >
+              <img
+                :for={photo <- @photos}
+                src={Media.url(photo.key)}
+                alt={photo.alt}
+                class="aspect-square w-full rounded-field object-cover"
+              />
+            </div>
             <div :if={@card} class="mt-3"><.card card={@card} /></div>
           </div>
-          <.photos_left_out :if={@photos != []} id="review-linkedin-no-photos" platform="LinkedIn" />
         </.review_section>
 
         <.review_section id="review-site" platform="site">
