@@ -19,9 +19,15 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
   too rather than risking posting twice.
 
   The text is escaped for LinkedIn and its `#hashtags` linked (see
-  `Text.LinkedIn.commentary/2`). A link card becomes an article, its image
-  converted to JPEG (LinkedIn doesn't take WebP) and uploaded as the
-  thumbnail.
+  `Text.LinkedIn.commentary/2`).
+
+  A post has photos or an article, not both, and photos win. One photo
+  makes an image post and two to four a multi-image post, each uploaded
+  with its alt text before the post is made; the link then stays in the
+  text. Otherwise a link card becomes an article, its image converted to
+  JPEG (LinkedIn doesn't take WebP) and uploaded as the thumbnail. Uploads
+  come before the post, so an attempt that stops during them hasn't
+  posted, and the next one uploads again.
 
   Deleting an Echo deletes its post by the URN saved in `platform_id`.
   One with no URN but a saved post may be on LinkedIn under a name we
@@ -48,8 +54,8 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
 
   def publish(%Echo{} = echo) do
     with {:ok, connection} <- Connections.linkedin_session(),
-         {:ok, thumbnail} <- thumbnail(echo.thought.link_card, connection),
-         post = post(echo.thought, thumbnail, connection.account_id),
+         {:ok, content} <- content(echo.thought, connection),
+         post = post(echo.thought, content, connection.account_id),
          {:ok, echo} <- save_post(echo, post) do
       send_post(echo, post, connection)
     end
@@ -81,9 +87,10 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
   def delete(%Echo{}), do: :ok
 
   @doc false
-  # The post as LinkedIn's Posts API takes it.
-  def post(thought, thumbnail, author) do
-    card = thought.link_card
+  # The post as LinkedIn's Posts API takes it. `content` is the uploaded
+  # photos' image URNs, or the card's thumbnail URN (or nil).
+  def post(thought, content, author) do
+    card = card(thought)
 
     %{
       author: author,
@@ -97,10 +104,25 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
       lifecycleState: "PUBLISHED",
       isReshareDisabledByAuthor: false
     }
-    |> put_article(card, thumbnail)
+    |> put_content(thought, card, content)
   end
 
-  defp put_article(post, nil, _thumbnail), do: post
+  # Photos win over a link card.
+  defp card(%{images: [_ | _]}), do: nil
+  defp card(thought), do: thought.link_card
+
+  defp put_content(post, %{images: [image]}, _card, [urn]),
+    do: Map.put(post, :content, %{media: photo(image, urn)})
+
+  defp put_content(post, %{images: [_ | _] = images}, _card, urns) do
+    photos = Enum.zip_with(images, urns, &photo/2)
+    Map.put(post, :content, %{multiImage: %{images: photos}})
+  end
+
+  defp put_content(post, _thought, nil, _thumbnail), do: post
+  defp put_content(post, _thought, card, thumbnail), do: put_article(post, card, thumbnail)
+
+  defp photo(image, urn), do: %{id: urn, altText: image.alt || ""}
 
   defp put_article(post, card, thumbnail) do
     article =
@@ -152,7 +174,37 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
 
   defp not_posted({:not_created, reason}), do: {:error, describe(reason)}
 
-  ## The card's image
+  ## Photos and the card's image
+
+  defp content(%{images: [_ | _] = images}, connection) do
+    Enum.reduce_while(images, {:ok, []}, fn image, {:ok, urns} ->
+      case upload_photo(image, connection) do
+        {:ok, urn} -> {:cont, {:ok, urns ++ [urn]}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp content(thought, connection), do: thumbnail(thought.link_card, connection)
+
+  defp upload_photo(image, connection) do
+    token = connection.credentials["access_token"]
+
+    with {:ok, jpeg} <- read_photo(image.key),
+         {:ok, upload} <-
+           step(:photo, LinkedIn.initialize_image_upload(token, connection.account_id)),
+         :ok <- step(:photo, LinkedIn.upload_image(token, upload.upload_url, jpeg)) do
+      wait_until_available(token, upload.image, @image_checks, :photo)
+    end
+  end
+
+  # Stored photos are JPEGs already.
+  defp read_photo(key) do
+    case Media.read(key) do
+      {:ok, bytes} -> {:ok, bytes}
+      {:error, reason} -> {:error, "Couldn't read a photo: #{inspect(reason)}"}
+    end
+  end
 
   defp thumbnail(nil, _connection), do: {:ok, nil}
   defp thumbnail(%{image_key: nil}, _connection), do: {:ok, nil}
@@ -164,7 +216,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
          {:ok, upload} <-
            step(:upload, LinkedIn.initialize_image_upload(token, connection.account_id)),
          :ok <- step(:upload, LinkedIn.upload_image(token, upload.upload_url, jpeg)) do
-      wait_until_available(token, upload.image, @image_checks)
+      wait_until_available(token, upload.image, @image_checks, :thumbnail)
     end
   end
 
@@ -179,12 +231,18 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
   end
 
   # A post made before its image is ready isn't shown to anyone, so wait.
-  # An image LinkedIn couldn't process, or whose status can't be read,
-  # leaves the card without one rather than holding the post back.
-  defp wait_until_available(token, image, checks_left) do
+  # A card's image LinkedIn couldn't process, or whose status can't be
+  # read, leaves the card without one rather than holding the post back.
+  # A photo it couldn't process is tried again: the post would be missing
+  # it. A photo whose status can't be read goes out, as it most likely is
+  # ready.
+  defp wait_until_available(token, image, checks_left, kind) do
     case LinkedIn.image_status(token, image) do
       {:ok, "AVAILABLE"} ->
         {:ok, image}
+
+      {:ok, "PROCESSING_FAILED"} when kind == :photo ->
+        {:error, "LinkedIn couldn't process a photo"}
 
       {:ok, "PROCESSING_FAILED"} ->
         Logger.warning("LinkedIn couldn't process the card's image #{image}")
@@ -192,24 +250,30 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
 
       {:ok, _waiting} when checks_left > 1 ->
         Process.sleep(image_check_interval())
-        wait_until_available(token, image, checks_left - 1)
+        wait_until_available(token, image, checks_left - 1, kind)
 
       {:ok, status} ->
-        {:error, "LinkedIn was still processing the card's image (#{status})"}
+        {:error, "LinkedIn was still processing #{what(kind)} (#{status})"}
 
       {:error, :unauthorized} ->
         {:error, :reconnect_needed}
 
       {:error, reason} ->
-        Logger.warning("Couldn't check the card's image #{image}: #{describe(reason)}")
-        {:ok, nil}
+        Logger.warning("Couldn't check #{what(kind)} #{image}: #{describe(reason)}")
+        if kind == :photo, do: {:ok, image}, else: {:ok, nil}
     end
   end
+
+  defp what(:photo), do: "a photo"
+  defp what(:thumbnail), do: "the card's image"
 
   defp step(_step, {:error, :unauthorized}), do: {:error, :reconnect_needed}
 
   defp step(:upload, {:error, reason}),
     do: {:error, "Couldn't upload the card's image: #{describe(reason)}"}
+
+  defp step(:photo, {:error, reason}),
+    do: {:error, "Couldn't upload a photo: #{describe(reason)}"}
 
   defp step(_step, result), do: result
 
