@@ -58,6 +58,9 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerFollowUpTest do
     lv |> form("#thought-form", thought: %{body: "More."}) |> render_change()
 
     assert has_element?(lv, "#bluesky-reply-note", "posts on its own")
+
+    lv |> form("#thought-form") |> render_submit()
+    assert has_element?(lv, "#review-site", "More.")
   end
 
   test "can be made a new Thought instead", %{conn: conn} do

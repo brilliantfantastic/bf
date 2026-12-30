@@ -176,7 +176,7 @@ defmodule BrilliantFantastic.Thoughts do
   """
   @spec to_follow(integer()) :: Thought.t() | nil
   def to_follow(id) do
-    case Repo.get(not_deleted(), id) do
+    case not_deleted() |> Repo.get(id) |> Repo.preload(preloads()) do
       nil -> nil
       thought -> thought |> follow_ups() |> List.last(thought)
     end
