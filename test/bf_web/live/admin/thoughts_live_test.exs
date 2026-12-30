@@ -73,6 +73,22 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLiveTest do
              )
     end
 
+    test "lists drafts first, each to open again or discard", %{conn: conn} do
+      {:ok, draft} = Thoughts.save_draft(nil, %{body: "Not yet."})
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+
+      assert has_element?(
+               lv,
+               ~s|#drafts-#{draft.id}-open[href="/admin/thoughts/new?draft=#{draft.id}"]|,
+               "Not yet."
+             )
+
+      lv |> element("#drafts-#{draft.id}-discard") |> render_click()
+
+      refute has_element?(lv, "#drafts-section")
+      assert Thoughts.list_drafts() == []
+    end
+
     test "Retry sends a failed Echo again", %{conn: conn} do
       thought = thought_fixture(%{echoes: [%{platform: "linkedin", state: :failed}]})
       [echo] = echoes(thought)
