@@ -63,6 +63,16 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLiveTest do
       refute has_element?(lv, "#echo-#{bluesky.id}-retry")
     end
 
+    test "each Thought has a link to follow it up", %{conn: conn} do
+      thought = thought_fixture()
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+
+      assert has_element?(
+               lv,
+               ~s|#thoughts-#{thought.id}-follow-up[href="/admin/thoughts/new?follows=#{thought.number}"]|
+             )
+    end
+
     test "Retry sends a failed Echo again", %{conn: conn} do
       thought = thought_fixture(%{echoes: [%{platform: "linkedin", state: :failed}]})
       [echo] = echoes(thought)

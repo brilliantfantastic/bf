@@ -90,6 +90,141 @@ defmodule BrilliantFantastic.Thoughts.Workers.EchoTest do
       assert part2.cid == ContentId.of(second)
     end
 
+    test "a follow-up replies to the last post of the Thought it follows, in that thread" do
+      earlier =
+        thought_fixture(%{
+          echoes: [
+            %{
+              platform: "bluesky",
+              state: :published,
+              url: "https://bsky.app/profile/bf.lol/post/first",
+              platform_id: "at://did:plc:jamie/app.bsky.feed.post/first",
+              parts: [
+                %{key: "first", uri: "at://did:plc:jamie/app.bsky.feed.post/first"},
+                %{key: "last", uri: "at://did:plc:jamie/app.bsky.feed.post/last"}
+              ]
+            }
+          ]
+        })
+
+      thought = thought_fixture(%{follows: earlier, echoes: [%{platform: "bluesky"}]})
+      echo = Repo.get_by!(Echo, thought_id: thought.id)
+      root = %{"uri" => "at://did:plc:jamie/app.bsky.feed.post/root", "cid" => "bafyroot"}
+
+      stub_bluesky(:ok, %{
+        "/xrpc/com.atproto.repo.getRecord" => fn conn ->
+          assert conn.query_params["rkey"] == "last"
+
+          Req.Test.json(conn, %{
+            "uri" => "at://did:plc:jamie/app.bsky.feed.post/last",
+            "cid" => "bafylast",
+            "value" => %{"text" => "Earlier", "reply" => %{"root" => root, "parent" => root}}
+          })
+        end
+      })
+
+      assert run(echo) == :ok
+
+      assert_received {:apply_writes, %{"writes" => [write]}}
+
+      assert write["value"]["reply"] == %{
+               "root" => root,
+               "parent" => %{
+                 "uri" => "at://did:plc:jamie/app.bsky.feed.post/last",
+                 "cid" => "bafylast"
+               }
+             }
+    end
+
+    test "a follow-up to a backfilled post that started its thread replies to that post" do
+      earlier =
+        thought_fixture(%{
+          echoes: [
+            %{
+              platform: "bluesky",
+              state: :published,
+              url: "https://bsky.app/profile/bf.lol/post/old",
+              platform_id: "at://did:plc:jamie/app.bsky.feed.post/old"
+            }
+          ]
+        })
+
+      thought = thought_fixture(%{follows: earlier, echoes: [%{platform: "bluesky"}]})
+      echo = Repo.get_by!(Echo, thought_id: thought.id)
+      old = %{"uri" => "at://did:plc:jamie/app.bsky.feed.post/old", "cid" => "bafyold"}
+
+      stub_bluesky(:ok, %{
+        "/xrpc/com.atproto.repo.getRecord" => fn conn ->
+          Req.Test.json(conn, Map.put(old, "value", %{"text" => "Old"}))
+        end
+      })
+
+      assert run(echo) == :ok
+      assert_received {:apply_writes, %{"writes" => [write]}}
+      assert write["value"]["reply"] == %{"root" => old, "parent" => old}
+    end
+
+    test "a follow-up posts on its own when the post it follows is gone from Bluesky" do
+      earlier =
+        thought_fixture(%{
+          echoes: [
+            %{
+              platform: "bluesky",
+              state: :published,
+              url: "https://bsky.app/profile/bf.lol/post/gone",
+              platform_id: "at://did:plc:jamie/app.bsky.feed.post/gone"
+            }
+          ]
+        })
+
+      thought = thought_fixture(%{follows: earlier, echoes: [%{platform: "bluesky"}]})
+      stub_bluesky(:ok)
+
+      assert run(Repo.get_by!(Echo, thought_id: thought.id)) == :ok
+      assert_received {:apply_writes, %{"writes" => [write]}}
+      refute Map.has_key?(write["value"], "reply")
+    end
+
+    test "a follow-up posts on its own when the Thought it follows isn't on Bluesky" do
+      earlier = thought_fixture(%{echoes: [%{platform: "bluesky", state: :failed}]})
+      thought = thought_fixture(%{follows: earlier, echoes: [%{platform: "bluesky"}]})
+
+      stub_bluesky(:ok, %{
+        "/xrpc/com.atproto.repo.getRecord" => fn _conn -> flunk("looked it up") end
+      })
+
+      assert run(Repo.get_by!(Echo, thought_id: thought.id)) == :ok
+      assert_received {:apply_writes, %{"writes" => [write]}}
+      refute Map.has_key?(write["value"], "reply")
+    end
+
+    test "a follow-up waits for another try when the post it follows can't be looked up" do
+      earlier =
+        thought_fixture(%{
+          echoes: [
+            %{
+              platform: "bluesky",
+              state: :published,
+              url: "https://bsky.app/profile/bf.lol/post/old",
+              platform_id: "at://did:plc:jamie/app.bsky.feed.post/old"
+            }
+          ]
+        })
+
+      thought = thought_fixture(%{follows: earlier, echoes: [%{platform: "bluesky"}]})
+
+      stub_bluesky(:ok, %{
+        "/xrpc/com.atproto.repo.getRecord" => fn conn ->
+          conn |> Plug.Conn.put_status(502) |> Req.Test.json(%{})
+        end
+      })
+
+      assert {:error, "Couldn't find the post it follows up on" <> _} =
+               run(Repo.get_by!(Echo, thought_id: thought.id))
+
+      refute_received {:apply_writes, _body}
+    end
+
     test "tells subscribers as its state changes" do
       stub_bluesky(:ok)
       echo = echo_fixture(%{body: "Hello."})

@@ -21,6 +21,10 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   (see `BrilliantFantastic.Thoughts.Photo`), so the review shows the very
   JPEG that's published. Every photo needs alt text before review.
 
+  Opened with `?follows=<number>`, it writes a follow-up to that Thought,
+  or to the last in its chain. On Bluesky the follow-up replies to the
+  Thought it follows, when that one is on Bluesky.
+
   The switches start as they were on the last Thought. A platform whose
   connection needs renewing is off, with a link to reconnect it.
   """
@@ -37,7 +41,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   @max_photo_bytes 20_000_000
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     connections = Map.new(Thoughts.platforms(), &{&1, connection(&1)})
     connected = for {platform, %{reconnect?: false}} <- connections, do: platform
     on = (Thoughts.last_platforms() || Thoughts.platforms()) |> Enum.filter(&(&1 in connected))
@@ -60,6 +64,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
        # Handle => DID, or nil for no such account. Filled in on review.
        handles: %{}
      )
+     |> put_follows(params["follows"])
      |> allow_upload(:photos,
        # JPEG only, and named first: Safari converts a chosen HEIC to it.
        accept: ~w(image/jpeg .jpg .jpeg),
@@ -69,6 +74,25 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
        progress: &handle_progress/3
      )
      |> put_body("")}
+  end
+
+  # The Thought this one follows up on, and whether the follow-up replies
+  # to it on Bluesky.
+  defp put_follows(socket, number) do
+    follows =
+      with number when is_binary(number) <- number,
+           {number, ""} <- Integer.parse(number),
+           %Thought{} = thought <- Thoughts.get_by_number(number) do
+        Thoughts.to_follow(thought.id)
+      else
+        _none -> nil
+      end
+
+    threads? =
+      follows != nil and
+        Thoughts.followed_echo(%Thought{follows_id: follows.id}, "bluesky") != nil
+
+    assign(socket, follows: follows, bluesky_reply?: threads?)
   end
 
   defp connection(platform) do
@@ -120,6 +144,10 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     {:noreply, socket}
   end
 
+  def handle_event("clear_follows", _params, socket) do
+    {:noreply, put_follows(socket, nil)}
+  end
+
   def handle_event("remove_card", _params, socket) do
     {:noreply,
      socket
@@ -156,7 +184,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     attrs = %{
       body: socket.assigns.body,
       link_card: card_attrs(socket.assigns.card),
-      images: Enum.map(socket.assigns.photos, &image_attrs/1)
+      images: Enum.map(socket.assigns.photos, &image_attrs/1),
+      follows_id: socket.assigns.follows && socket.assigns.follows.id
     }
 
     case socket.assigns.ready? && Thoughts.publish(attrs, MapSet.to_list(socket.assigns.on)) do
@@ -359,6 +388,10 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     |> Map.new()
   end
 
+  # The chain as the site will show it, ending with the new Thought.
+  defp site_chain(nil, thought), do: [thought]
+  defp site_chain(follows, thought), do: Thoughts.chain(follows) ++ [thought]
+
   defp card_attrs(nil), do: nil
   defp card_attrs(card), do: Map.take(card, [:url, :title, :description, :image_key])
 
@@ -371,7 +404,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       link_card: assigns.card && struct(LinkCard, card_attrs(assigns.card)),
       images: Enum.map(assigns.photos, &struct(Image, image_attrs(&1))),
       echoes: [],
-      follows: nil
+      follows: assigns.follows,
+      follows_id: assigns.follows && assigns.follows.id
     }
   end
 
@@ -389,6 +423,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
 
         <div id="composer-ticket" class="composer-ticket">
           <section id="thought-sheet" class="composer-sheet space-y-4">
+            <.following :if={@follows} thought={@follows} />
             <.form for={@form} id="thought-form" phx-change="change" phx-submit="review">
               <label for="thought-body" class="sr-only">Thought</label>
               <textarea
@@ -443,6 +478,12 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
               note={note(platform, assigns)}
               preview?={platform == "bluesky" and @thread != []}
             >
+              <.reply_note
+                :if={platform == "bluesky" and @follows}
+                id="bluesky-reply-note"
+                follows={@follows}
+                reply?={@bluesky_reply?}
+              />
               <ol
                 :if={platform == "bluesky"}
                 id="bluesky-split"
@@ -509,7 +550,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
         <.review_section id="review-site" platform="site">
           <:title>bf.lol/thoughts/{@number}</:title>
           <div class="composer-site-preview overflow-hidden rounded-box border border-base-300">
-            <.logbook_show thought={@thought} chain={[@thought]} />
+            <.logbook_show thought={@thought} chain={site_chain(@follows, @thought)} />
           </div>
         </.review_section>
 
@@ -523,6 +564,13 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
             <.toggle id="review-switch-bluesky" platform="bluesky" on={"bluesky" in @on} />
           </:action>
           <.echo_off :if={"bluesky" not in @on} id="review-bluesky-off" platform="bluesky" />
+          <.reply_note
+            :if={"bluesky" in @on and @follows}
+            id="review-bluesky-reply-note"
+            follows={@follows}
+            reply?={@bluesky_reply?}
+            class="mb-2"
+          />
           <ol
             :if={"bluesky" in @on}
             class="space-y-0 overflow-hidden rounded-box border border-base-300"
@@ -831,6 +879,53 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
 
   # The Bluesky post the card goes with, counting from 1, as it's sent.
   defp card_post(thread, card), do: Text.Bluesky.card_index(thread, card.url) + 1
+
+  attr :thought, Thought, required: true
+
+  # The Thought this one follows up on, which the admin can let go of.
+  defp following(assigns) do
+    ~H"""
+    <div
+      id="following"
+      class="flex items-start gap-3 rounded-box border border-base-300 bg-base-200/50 p-3 text-sm"
+    >
+      <.icon name="hero-arrow-turn-down-right" class="mt-0.5 size-4 shrink-0 text-primary" />
+      <div class="min-w-0 flex-1">
+        <p class="font-semibold">Following up on #{@thought.number}</p>
+        <p class="line-clamp-2 whitespace-pre-line text-base-content/70">{@thought.body}</p>
+      </div>
+      <button
+        id="clear-follows"
+        type="button"
+        phx-click="clear_follows"
+        class="btn btn-ghost btn-xs btn-circle shrink-0 transition hover:bg-base-300"
+        aria-label="Don't follow up; make it a new Thought"
+        title="Make it a new Thought"
+      >
+        <.icon name="hero-x-mark" class="size-4" />
+      </button>
+    </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :follows, Thought, required: true
+  attr :reply?, :boolean, required: true
+  attr :class, :string, default: nil
+
+  # Whether a follow-up continues the earlier Thought's thread on Bluesky.
+  defp reply_note(assigns) do
+    ~H"""
+    <p id={@id} class={["flex items-center gap-1.5 text-xs text-base-content/60", @class]}>
+      <.icon name={if(@reply?, do: "hero-link", else: "hero-information-circle")} class="size-3.5" />
+      <%= if @reply? do %>
+        Replies to #{@follows.number}'s thread.
+      <% else %>
+        #{@follows.number} isn't on Bluesky, so this posts on its own.
+      <% end %>
+    </p>
+    """
+  end
 
   attr :card, :map, required: true
 

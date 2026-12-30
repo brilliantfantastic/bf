@@ -20,13 +20,19 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
   `Text.Bluesky.card_index/2`); its image is uploaded when it's under the
   limit.
 
+  A follow-up replies to the last post of the Echo of the Thought it
+  follows, so the chain is one thread on Bluesky. That post is looked up
+  first, for its CID and its thread's root; when it's no longer there, or
+  the Thought it follows was never on Bluesky, the follow-up posts on its
+  own.
+
   Deleting an Echo deletes each of its posts, replies first. Deleting a
   post that's already gone succeeds, so a delete that stopped partway is
   simply tried again.
   """
   @behaviour BrilliantFantastic.Thoughts.Publisher
 
-  alias BrilliantFantastic.{Connections, Media, Repo}
+  alias BrilliantFantastic.{Connections, Media, Repo, Thoughts}
   alias BrilliantFantastic.Connections.AtProto
   alias BrilliantFantastic.Thoughts.{Echo, Photo, Text}
   alias BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread
@@ -121,18 +127,54 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
 
     texts = Text.Bluesky.thread(thought.body, card_url)
 
-    parts =
-      Thread.build(texts,
-        did: connection.account_id,
-        handle: connection.account_name,
-        resolve_handle: &resolve_handle!(service, &1),
-        embed: embed,
-        embed_index: embed_index(thought, texts, card_url)
-      )
+    with {:ok, reply_to} <- reply_to(thought, connection) do
+      parts =
+        Thread.build(texts,
+          did: connection.account_id,
+          handle: connection.account_name,
+          resolve_handle: &resolve_handle!(service, &1),
+          embed: embed,
+          embed_index: embed_index(thought, texts, card_url),
+          reply_to: reply_to
+        )
 
-    {:ok, parts}
+      {:ok, parts}
+    end
   catch
     {:resolve_failed, reason} -> {:error, "Couldn't look up a mention: #{describe(reason)}"}
+  end
+
+  # The refs a follow-up replies to, or nil to post on its own.
+  defp reply_to(thought, connection) do
+    case thought |> Thoughts.followed_echo("bluesky") |> last_post() do
+      nil -> {:ok, nil}
+      uri -> look_up_parent(uri, connection)
+    end
+  end
+
+  # The AT URI of an Echo's last post. A backfilled Echo has only its
+  # first post's.
+  defp last_post(nil), do: nil
+  defp last_post(%Echo{parts: [_ | _] = parts}), do: List.last(parts).uri
+  defp last_post(%Echo{platform_id: "at://" <> _ = uri}), do: uri
+  defp last_post(%Echo{}), do: nil
+
+  defp look_up_parent(uri, connection) do
+    ["at:", "", repo, collection, key] = String.split(uri, "/")
+
+    case AtProto.get_record(connection.credentials["service"], repo, collection, key) do
+      {:ok, %{"uri" => uri, "cid" => cid} = record} ->
+        parent = %{"uri" => uri, "cid" => cid}
+
+        {:ok,
+         %{"root" => get_in(record, ["value", "reply", "root"]) || parent, "parent" => parent}}
+
+      {:error, :not_found} ->
+        {:ok, nil}
+
+      {:error, reason} ->
+        {:error, "Couldn't find the post it follows up on: #{describe(reason)}"}
+    end
   end
 
   # A mention of an account that doesn't exist stays plain text, but a

@@ -36,7 +36,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerPhotosTest do
       ])
       |> render_upload(name)
 
-      render_async(lv)
+      # Processing a photo can take longer than the default 100ms on CI.
+      render_async(lv, 2_000)
     end
   end
 

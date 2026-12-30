@@ -141,10 +141,14 @@ defmodule BrilliantFantastic.Thoughts do
   platform, all in one transaction.
 
   `attrs` are the Thought's `:body` (required), and its `:link_card` and
-  `:images`, if any.
+  `:images`, if any. `:follows_id` makes it a follow-up: it follows the
+  last Thought in that one's chain (see `to_follow/1`), or nothing when
+  that Thought was deleted in the meantime.
   """
   @spec publish(map(), [String.t()]) :: {:ok, Thought.t()} | {:error, Ecto.Changeset.t()}
   def publish(attrs, platforms) do
+    follows = attrs[:follows_id] && to_follow(attrs.follows_id)
+
     attrs =
       attrs
       |> Map.take([:body, :link_card, :images])
@@ -155,7 +159,7 @@ defmodule BrilliantFantastic.Thoughts do
 
     Repo.transact(fn ->
       with {:ok, thought} <-
-             %Thought{}
+             %Thought{follows_id: follows && follows.id}
              |> Thought.changeset(attrs)
              |> validate_something_to_say()
              |> Repo.insert(),
@@ -163,6 +167,34 @@ defmodule BrilliantFantastic.Thoughts do
         {:ok, %{thought | echoes: echoes}}
       end
     end)
+  end
+
+  @doc """
+  The Thought a follow-up to this one follows: the last in its chain, so
+  a chain stays one line. Takes a Thought's id. Nil when it's deleted or
+  there's none.
+  """
+  @spec to_follow(integer()) :: Thought.t() | nil
+  def to_follow(id) do
+    case not_deleted() |> Repo.get(id) |> Repo.preload(preloads()) do
+      nil -> nil
+      thought -> thought |> follow_ups() |> List.last(thought)
+    end
+  end
+
+  @doc """
+  The published Echo on `platform` of the Thought this one follows up on,
+  or nil: a follow-up's Echo continues it there.
+  """
+  @spec followed_echo(Thought.t(), String.t()) :: Echo.t() | nil
+  def followed_echo(%Thought{follows_id: nil}, _platform), do: nil
+
+  def followed_echo(%Thought{follows_id: follows_id}, platform) do
+    Repo.one(
+      from e in Echo,
+        where: e.thought_id == ^follows_id and e.platform == ^platform and e.state == :published,
+        limit: 1
+    )
   end
 
   ## Deleting
