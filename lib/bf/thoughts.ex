@@ -377,6 +377,7 @@ defmodule BrilliantFantastic.Thoughts do
 
     * `:limit`: at most this many
     * `:before`: only those numbered below this, for the next page
+    * `:from`: only those numbered this or above
   """
   @spec list_with_echoes(keyword()) :: [Thought.t()]
   def list_with_echoes(opts \\ []) do
@@ -392,12 +393,57 @@ defmodule BrilliantFantastic.Thoughts do
       end
 
     query =
+      case Keyword.fetch(opts, :from) do
+        {:ok, number} -> where(query, [t], t.number >= ^number)
+        :error -> query
+      end
+
+    query =
       case Keyword.fetch(opts, :limit) do
         {:ok, count} -> limit(query, ^count)
         :error -> query
       end
 
     Repo.all(query)
+  end
+
+  @doc """
+  Groups the admin's Thoughts into chains, newest chain first. Each is
+  `%{id: root_id, thoughts: [oldest | follow_ups]}`, holding every Thought
+  in its chain with all their Echoes, including ones not among `thoughts`.
+
+  A deleted Thought stands alone, as it does on the site, where it breaks
+  the chain it was in.
+  """
+  @spec admin_chains([Thought.t()]) :: [%{id: integer(), thoughts: [Thought.t()]}]
+  def admin_chains(thoughts) do
+    thoughts
+    |> Enum.reduce({[], MapSet.new()}, fn thought, {chains, seen} ->
+      if MapSet.member?(seen, thought.id) do
+        {chains, seen}
+      else
+        chain = admin_chain(thought)
+        {[chain | chains], Enum.into(Enum.map(chain.thoughts, & &1.id), seen)}
+      end
+    end)
+    |> elem(0)
+    |> Enum.uniq_by(& &1.id)
+    |> Enum.sort_by(&List.last(&1.thoughts).number, :desc)
+  end
+
+  @doc "The admin's chain a Thought belongs to: see `admin_chains/1`."
+  @spec admin_chain(Thought.t()) :: %{id: integer(), thoughts: [Thought.t()]}
+  def admin_chain(%Thought{deleted_at: nil} = thought) do
+    thoughts =
+      thought
+      |> chain()
+      |> Repo.preload([echoes: order_by(Echo, :platform)], force: true)
+
+    %{id: hd(thoughts).id, thoughts: thoughts}
+  end
+
+  def admin_chain(thought) do
+    %{id: thought.id, thoughts: [Repo.preload(thought, echoes: order_by(Echo, :platform))]}
   end
 
   @doc "A Thought, deleted or not, with all its Echoes, or nil."

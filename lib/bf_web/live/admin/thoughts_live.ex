@@ -6,6 +6,9 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   Thought opens its page on the site in a new tab. Older Thoughts load a
   page at a time as the list scrolls. Requires sign-in.
 
+  Follow-ups are listed with the chain they belong to, newest chain first:
+  the chain's first Thought, then its follow-ups indented under it.
+
   A `failed` Echo can be retried. An `uncertain` one may or may not have
   posted, so an admin checks the platform and either pastes the address of
   the post (**It posted**) or sends it again (**Send again**).
@@ -17,6 +20,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   removed by hand.
   """
   use BrilliantFantasticWeb, :live_view
+
+  import BrilliantFantasticWeb.ThoughtComponents, only: [thought_parts: 1]
 
   alias BrilliantFantastic.Thoughts
   alias BrilliantFantastic.Thoughts.Echo
@@ -30,8 +35,9 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
     socket =
       socket
       |> assign(page_title: "admin · thoughts", posting: nil)
-      |> assign(newest: nil, oldest: nil, more?: false)
-      |> stream(:thoughts, [])
+      |> assign(newest: nil, oldest: nil, more?: false, chained: %{})
+      |> stream_configure(:chains, dom_id: &"chains-#{&1.id}")
+      |> stream(:chains, [])
       |> load_page()
       |> load_drafts()
 
@@ -161,8 +167,11 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
     end
   end
 
-  # Streams the next page of older Thoughts. `newest` and `oldest` are the
-  # numbers of the first and last Thoughts loaded so far.
+  # Streams the chains of the next page of older Thoughts. `newest` and
+  # `oldest` are the numbers of the first and last Thoughts loaded so far.
+  # A chain comes whole with its newest Thought, so a later page skips the
+  # older Thoughts of chains already listed. `chained` maps each listed
+  # chain to the ids of its Thoughts.
   defp load_page(socket) do
     %{newest: newest, oldest: oldest} = socket.assigns
     opts = if oldest, do: [before: oldest], else: []
@@ -178,46 +187,66 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
         assign(socket, :more?, false)
 
       [first | _] ->
+        listed = socket.assigns.chained |> Map.values() |> List.flatten() |> MapSet.new()
+        chains = page |> Enum.reject(&(&1.id in listed)) |> Thoughts.admin_chains()
+
         socket
         |> assign(newest: newest || first.number, oldest: List.last(page).number)
         |> assign(:more?, rest != [])
-        |> stream(:thoughts, page)
+        |> stream_chains(chains)
     end
   end
 
-  # Re-streams the Thought, so its Echoes show their latest state and
-  # whether one has the "It posted" form open. A Thought newer than any
-  # loaded goes on top; one on a page not loaded yet is left alone. A
-  # deleted one goes once all its Echoes are deleted.
+  defp stream_chains(socket, chains) do
+    chained = Map.merge(socket.assigns.chained, Map.new(chains, &{&1.id, ids(&1)}))
+    socket |> assign(:chained, chained) |> stream(:chains, chains)
+  end
+
+  # Lists everything loaded so far again, from the top: for when a chain
+  # changes shape, or a new one starts.
+  defp reload(socket) do
+    %{oldest: oldest} = socket.assigns
+    chains = [from: oldest] |> Thoughts.list_with_echoes() |> Thoughts.admin_chains()
+
+    socket
+    |> assign(:chained, Map.new(chains, &{&1.id, ids(&1)}))
+    |> assign(
+      newest: chains |> Enum.map(&List.last(&1.thoughts).number) |> Enum.max(fn -> nil end)
+    )
+    |> assign(:thoughts_empty?, chains == [])
+    |> stream(:chains, chains, reset: true)
+  end
+
+  # Re-streams the Thought's chain, so its Echoes show their latest state
+  # and whether one has the "It posted" form open. A chain that changed
+  # shape (a new follow-up, a deleted Thought, one gone from the admin)
+  # lists everything again. One on a page not loaded yet is left alone.
   defp refresh_thought(socket, thought_id) do
+    %{oldest: oldest, chained: chained} = socket.assigns
+
+    listed? = Enum.any?(Map.values(chained), &(thought_id in &1))
+
     case Thoughts.get_with_echoes(thought_id) do
       nil ->
         socket
 
+      thought when not listed? and not is_nil(oldest) and thought.number < oldest ->
+        socket
+
+      thought when is_nil(oldest) ->
+        socket |> assign(:oldest, thought.number) |> reload()
+
       thought ->
-        if Thoughts.in_admin?(thought),
-          do: place_thought(socket, thought),
-          else: stream_delete(socket, :thoughts, thought)
+        chain = Thoughts.admin_chain(thought)
+        in_admin? = Enum.all?(chain.thoughts, &Thoughts.in_admin?/1)
+
+        if in_admin? and chained[chain.id] == ids(chain),
+          do: stream_insert(socket, :chains, chain),
+          else: reload(socket)
     end
   end
 
-  defp place_thought(socket, thought) do
-    %{newest: newest, oldest: oldest} = socket.assigns
-
-    case thought do
-      thought when is_nil(newest) or thought.number > newest ->
-        socket
-        |> assign(newest: thought.number, oldest: oldest || thought.number)
-        |> assign(:thoughts_empty?, false)
-        |> stream_insert(:thoughts, thought, at: 0)
-
-      thought when thought.number < oldest ->
-        socket
-
-      thought ->
-        stream_insert(socket, :thoughts, thought)
-    end
-  end
+  defp ids(chain), do: Enum.map(chain.thoughts, & &1.id)
 
   defp refresh_posting(socket, nil), do: socket
   defp refresh_posting(socket, %{echo: echo}), do: refresh_thought(socket, echo.thought_id)
@@ -262,13 +291,14 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
               id={"#{dom_id}-open"}
               navigate={~p"/admin/thoughts/new?draft=#{draft.id}"}
               class="line-clamp-2 min-w-0 flex-1 whitespace-pre-line after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-box focus-visible:after:ring-2 focus-visible:after:ring-primary"
-            >
-              <%= if String.trim(draft.body) == "" do %>
-                <span class="italic text-base-content/50">{draft_summary(draft)}</span>
-              <% else %>
-                {draft.body}
-              <% end %>
-            </.link>
+              phx-no-format
+            ><span
+                :if={String.trim(draft.body) == ""}
+                class="italic text-base-content/50"
+              >{draft_summary(draft)}</span><.thought_parts
+                :if={String.trim(draft.body) != ""}
+                text={draft.body}
+              /></.link>
             <span
               :if={draft.images != []}
               class="flex shrink-0 items-center gap-1 text-xs text-base-content/50"
@@ -312,84 +342,85 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
         phx-viewport-bottom={@more? && "load_more"}
         class="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300"
       >
-        <li
-          :for={{dom_id, thought} <- @streams.thoughts}
-          id={dom_id}
-          data-deleted={thought.deleted_at && "true"}
-          class={[
-            "group relative p-4 transition-colors",
-            if(thought.deleted_at, do: "bg-base-200/40", else: "hover:bg-base-200/60")
-          ]}
-        >
-          <div class="flex items-baseline gap-3">
-            <span class="font-mono text-sm text-base-content/50">#{thought.number}</span>
-            <%= if thought.deleted_at do %>
-              <%!-- Its page answers 410, so there's nothing to open. --%>
-              <span
-                id={"#{dom_id}-body"}
-                class="line-clamp-2 min-w-0 flex-1 whitespace-pre-line text-base-content/50 line-through decoration-base-content/30"
-                data-role="body"
+        <li :for={{dom_id, chain} <- @streams.chains} id={dom_id} class="admin-chain">
+          <div
+            :for={{thought, index} <- Enum.with_index(chain.thoughts)}
+            id={"thoughts-#{thought.id}"}
+            data-deleted={thought.deleted_at && "true"}
+            class={[
+              "group relative p-4 transition-colors",
+              index > 0 && "admin-follow-up",
+              if(thought.deleted_at, do: "bg-base-200/40", else: "hover:bg-base-200/60")
+            ]}
+          >
+            <div class="flex items-baseline gap-3">
+              <span class="font-mono text-sm text-base-content/50">#{thought.number}</span>
+              <%= if thought.deleted_at do %>
+                <%!-- Its page answers 410, so there's nothing to open. --%>
+                <span
+                  id={"thoughts-#{thought.id}-body"}
+                  class="line-clamp-2 min-w-0 flex-1 whitespace-pre-line text-base-content/50 line-through decoration-base-content/30"
+                  data-role="body"
+                  phx-no-format
+                ><.thought_parts text={thought.body} /></span>
+                <span
+                  id={"thoughts-#{thought.id}-deleted"}
+                  class="badge badge-sm badge-ghost shrink-0 self-center"
+                >
+                  Deleted
+                </span>
+              <% else %>
+                <%!-- Stretched over the whole row; the controls sit above it. --%>
+                <a
+                  id={"thoughts-#{thought.id}-link"}
+                  href={~p"/thoughts/#{thought.number}"}
+                  target="_blank"
+                  rel="noopener"
+                  class="line-clamp-2 min-w-0 flex-1 whitespace-pre-line after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-box focus-visible:after:ring-2 focus-visible:after:ring-primary"
+                  data-role="body"
+                  phx-no-format
+                ><.thought_parts text={thought.body} /></a>
+              <% end %>
+              <time
+                datetime={DateTime.to_iso8601(thought.published_at)}
+                class="shrink-0 text-sm text-base-content/50"
               >
-                {thought.body}
-              </span>
-              <span
-                id={"#{dom_id}-deleted"}
-                class="badge badge-sm badge-ghost shrink-0 self-center"
+                {Calendar.strftime(thought.published_at, "%b %-d, %Y")}
+              </time>
+              <.link
+                :if={!thought.deleted_at}
+                id={"thoughts-#{thought.id}-follow-up"}
+                navigate={~p"/admin/thoughts/new?follows=#{thought.number}"}
+                aria-label={"Follow up on Thought ##{thought.number}"}
+                title="Follow up"
+                class="btn btn-ghost btn-xs btn-square relative z-10 self-center text-base-content/40 opacity-60 transition hover:text-primary hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
               >
-                Deleted
-              </span>
-            <% else %>
-              <%!-- Stretched over the whole row; the controls sit above it. --%>
-              <a
-                id={"#{dom_id}-link"}
-                href={~p"/thoughts/#{thought.number}"}
-                target="_blank"
-                rel="noopener"
-                class="line-clamp-2 min-w-0 flex-1 whitespace-pre-line after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-box focus-visible:after:ring-2 focus-visible:after:ring-primary"
-                data-role="body"
+                <.icon name="hero-arrow-turn-down-right" class="size-4" />
+              </.link>
+              <button
+                :if={!thought.deleted_at}
+                id={"thoughts-#{thought.id}-delete"}
+                type="button"
+                phx-click="delete_thought"
+                phx-value-id={thought.id}
+                phx-disable-with="Deleting…"
+                data-confirm={delete_confirmation(thought)}
+                aria-label={"Delete Thought ##{thought.number}"}
+                title="Delete"
+                class="btn btn-ghost btn-xs btn-square relative z-10 self-center text-base-content/40 opacity-60 transition hover:text-error hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
               >
-                {thought.body}
-              </a>
-            <% end %>
-            <time
-              datetime={DateTime.to_iso8601(thought.published_at)}
-              class="shrink-0 text-sm text-base-content/50"
-            >
-              {Calendar.strftime(thought.published_at, "%b %-d, %Y")}
-            </time>
-            <.link
-              :if={!thought.deleted_at}
-              id={"#{dom_id}-follow-up"}
-              navigate={~p"/admin/thoughts/new?follows=#{thought.number}"}
-              aria-label={"Follow up on Thought ##{thought.number}"}
-              title="Follow up"
-              class="btn btn-ghost btn-xs btn-square relative z-10 self-center text-base-content/40 opacity-60 transition hover:text-primary hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
-            >
-              <.icon name="hero-arrow-turn-down-right" class="size-4" />
-            </.link>
-            <button
-              :if={!thought.deleted_at}
-              id={"#{dom_id}-delete"}
-              type="button"
-              phx-click="delete_thought"
-              phx-value-id={thought.id}
-              phx-disable-with="Deleting…"
-              data-confirm={delete_confirmation(thought)}
-              aria-label={"Delete Thought ##{thought.number}"}
-              title="Delete"
-              class="btn btn-ghost btn-xs btn-square relative z-10 self-center text-base-content/40 opacity-60 transition hover:text-error hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
-            >
-              <.icon name="hero-trash" class="size-4" />
-            </button>
+                <.icon name="hero-trash" class="size-4" />
+              </button>
+            </div>
+
+            <p :if={thought.echoes == []} class="mt-2 pl-8 text-sm text-base-content/50">
+              Only on the site.
+            </p>
+
+            <ul :if={thought.echoes != []} class="mt-3 space-y-2 pl-8">
+              <.echo :for={echo <- thought.echoes} echo={echo} posting={@posting} />
+            </ul>
           </div>
-
-          <p :if={thought.echoes == []} class="mt-2 pl-8 text-sm text-base-content/50">
-            Only on the site.
-          </p>
-
-          <ul :if={thought.echoes != []} class="mt-3 space-y-2 pl-8">
-            <.echo :for={echo <- thought.echoes} echo={echo} posting={@posting} />
-          </ul>
         </li>
       </ol>
 

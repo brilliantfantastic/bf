@@ -34,6 +34,28 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
     end
   end
 
+  describe "chains and parts" do
+    test "the Logbook indents follow-ups under the first Thought of their chain", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/thoughts")
+
+      assert has_element?(
+               view,
+               "#thoughts-logbook .logbook-chain .logbook-entry + .logbook-entry"
+             )
+    end
+
+    test "a Thought split with --- shows one Thought with a rule between its parts",
+         %{conn: conn} do
+      thought = thought_fixture(%{body: "First part.\n---\nSecond part."})
+
+      {:ok, view, _html} = live(conn, ~p"/thoughts/#{thought.number}")
+
+      assert has_element?(view, "#thought-logbook .thought-body hr.thought-break")
+      assert has_element?(view, "#thought-logbook .thought-body p", "Second part.")
+      refute has_element?(view, "#thought-logbook .thought-body", "---")
+    end
+  end
+
   describe "ThoughtLive.Show" do
     test "renders a Thought with its chain and Echo links", %{conn: conn} do
       [first, second | _] = Enum.find(Thoughts.chains(Thoughts.list()), &(length(&1) > 1))

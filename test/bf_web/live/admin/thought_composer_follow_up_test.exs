@@ -34,6 +34,9 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerFollowUpTest do
     {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new?follows=#{first.number}")
 
     assert has_element?(lv, "#following", "Following up on ##{last.number}")
+    assert has_element?(lv, "#following-chain > li:first-child#following-#{last.number}")
+    assert has_element?(lv, "#following-chain > li:last-child#following-#{first.number}")
+    assert has_element?(lv, "#following-#{first.number}", "It's broken.")
 
     lv |> form("#thought-form", thought: %{body: "Fixed it."}) |> render_change()
     assert has_element?(lv, "#bluesky-reply-note", "Replies to ##{last.number}")

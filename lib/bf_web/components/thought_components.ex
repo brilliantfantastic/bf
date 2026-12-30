@@ -369,22 +369,52 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
 
   # ── Shared pieces ───────────────────────────────────────────────
 
+  @doc """
+  A Thought's text as written, with each `---` line drawn as a faint
+  dashed rule: the parts are one Thought, which Bluesky splits into posts.
+  For places that show the text plain, with line breaks kept by the
+  container's `whitespace-pre-line`.
+  """
+  attr :text, :string, required: true
+
+  def thought_parts(assigns) do
+    assigns = assign(assigns, :parts, parts(assigns.text))
+
+    ~H"""
+    <span :for={{part, index} <- Enum.with_index(@parts)} phx-no-format><span
+        :if={index > 0}
+        class="thought-break"
+        role="separator"
+      ></span>{part}</span>
+    """
+  end
+
+  defp parts(text) do
+    text
+    |> Text.sections()
+    |> Enum.map(&String.trim(&1, "\n"))
+    |> Enum.reject(&(String.trim(&1) == ""))
+  end
+
   attr :t, :map, required: true
   attr :class, :any, default: nil
 
   defp thought_body(assigns) do
     ~H"""
     <div :if={text(@t) != ""} class={["thought-body", @class]}>
-      <p :for={paragraph <- paragraphs(text(@t))}>
-        <%= for part <- linkify(paragraph) do %>
-          <%= case part do %>
-            <% {:link, url} -> %>
-              <a href={url} {link_attrs(url)}>{site(url)}<.new_tab_note url={url} /></a>
-            <% text -> %>
-              {text}
+      <%= for {paragraphs, index} <- Enum.with_index(sections(text(@t))) do %>
+        <hr :if={index > 0} class="thought-break" />
+        <p :for={paragraph <- paragraphs}>
+          <%= for part <- linkify(paragraph) do %>
+            <%= case part do %>
+              <% {:link, url} -> %>
+                <a href={url} {link_attrs(url)}>{site(url)}<.new_tab_note url={url} /></a>
+              <% text -> %>
+                {text}
+            <% end %>
           <% end %>
-        <% end %>
-      </p>
+        </p>
+      <% end %>
     </div>
     """
   end
@@ -727,6 +757,11 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   defp loaded(value), do: value
 
   defp paragraphs(body), do: Text.paragraphs(body)
+
+  # The paragraphs of each part between `---` lines, leaving out empty parts.
+  defp sections(body),
+    do: body |> Text.sections() |> Enum.map(&Text.paragraphs/1) |> Enum.reject(&(&1 == []))
+
   defp linkify(text), do: Text.linkify(text)
 
   defp day(at), do: Calendar.strftime(at, "%b %-d, %Y")

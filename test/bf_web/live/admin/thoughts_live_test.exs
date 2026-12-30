@@ -296,7 +296,55 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLiveTest do
 
       Thoughts.broadcast_echo(echo)
 
-      assert has_element?(lv, "#thoughts > li:first-child#thoughts-#{new.id}")
+      assert has_element?(lv, "#thoughts > li:first-child #thoughts-#{new.id}")
+    end
+  end
+
+  describe "chains" do
+    setup :register_and_log_in_user
+
+    test "lists a follow-up indented under the first Thought of its chain", %{conn: conn} do
+      first = thought_fixture(%{body: "It's broken."})
+      other = thought_fixture(%{body: "Unrelated."})
+      follow_up = thought_fixture(%{body: "Fixed it.", follows: first})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+
+      assert has_element?(
+               lv,
+               "#thoughts > li:first-child#chains-#{first.id} #thoughts-#{first.id}"
+             )
+
+      assert has_element?(lv, "#chains-#{first.id} #thoughts-#{follow_up.id}.admin-follow-up")
+      refute has_element?(lv, "#thoughts-#{first.id}.admin-follow-up")
+      assert has_element?(lv, "#chains-#{other.id} #thoughts-#{other.id}")
+    end
+
+    test "a new follow-up's chain moves to the top", %{conn: conn} do
+      first = thought_fixture(%{body: "It's broken."})
+      _other = thought_fixture(%{body: "Unrelated."})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+
+      follow_up =
+        thought_fixture(%{body: "Fixed it.", follows: first, echoes: [%{platform: "bluesky"}]})
+
+      [echo] = echoes(follow_up)
+      send(lv.pid, {:echo_changed, echo})
+
+      assert has_element?(
+               lv,
+               "#thoughts > li:first-child#chains-#{first.id} #thoughts-#{follow_up.id}"
+             )
+    end
+
+    test "shows a Thought split with --- as one, with a rule between its parts", %{conn: conn} do
+      thought = thought_fixture(%{body: "First part.\n---\nSecond part."})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/thoughts")
+
+      assert has_element?(lv, "#thoughts-#{thought.id}-link .thought-break")
+      refute has_element?(lv, "#thoughts-#{thought.id}-link", "---")
     end
   end
 

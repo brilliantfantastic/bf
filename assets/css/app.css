@@ -3975,6 +3975,16 @@ div:hover > .nav-available-sign {
 .thought-more { font: var(--meta); text-decoration: underline; text-underline-offset: 4px; }
 .thought-more:hover, .thought-meta a:hover { color: var(--hot); }
 .thought-body p + p { margin-top: 1em; }
+
+/* Where a line with only --- splits a Thought into Bluesky posts. It's
+   still one Thought, so the parts only get a faint dashed rule. */
+.thought-break {
+  display: block;
+  height: 0;
+  margin: 0.75em 0;
+  border: 0;
+  border-top: 1px dashed color-mix(in oklch, currentColor 30%, transparent);
+}
 /* Long words and links wrap instead of widening the page */
 .thought-body, .billboard-text, .billboard-before { overflow-wrap: anywhere; }
 .billboard-band > *, .pinboard-show > * { min-width: 0; }
@@ -4001,9 +4011,11 @@ div:hover > .nav-available-sign {
 .thought-foot { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-top: 1rem; opacity: 0.75; }
 .thought-clamp-long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; margin-bottom: 0.75rem; }
 .logbook-entry + .logbook-entry { margin-top: 2.25rem; }
-.logbook-chain .logbook-entry { position: relative; padding-left: 1.75rem; }
-.logbook-chain .logbook-entry::before { content: ""; position: absolute; left: 0; top: 0.5rem; width: 0.8rem; height: 0.8rem; border: 2px solid var(--hot); border-radius: 50%; background: var(--paper); z-index: 1; }
-.logbook-chain .logbook-entry:not(:last-child)::after { content: ""; position: absolute; left: calc(0.4rem - 1px); top: 1.3rem; bottom: -2.75rem; width: 2px; background: var(--hot); }
+/* A chain: the first Thought at the margin, and each follow-up indented
+   one level under it, hung on a thread line from the one above. */
+.logbook-chain .logbook-entry + .logbook-entry { position: relative; margin-left: 0.75rem; padding-left: 1.75rem; }
+.logbook-chain .logbook-entry + .logbook-entry::before { content: ""; position: absolute; left: 0; top: 0.5rem; width: 0.8rem; height: 0.8rem; border: 2px solid var(--hot); border-radius: 50%; background: var(--paper); z-index: 1; }
+.logbook-chain .logbook-entry + .logbook-entry::after { content: ""; position: absolute; left: calc(0.4rem - 1px); top: -2.25rem; height: 2.75rem; width: 2px; background: var(--hot); }
 .logbook-chain .logbook-entry.is-current::before { background: var(--hot); }
 .logbook-show > div { margin-top: 3rem; max-width: 42rem; }
 .logbook-show > .thought-more { max-width: 42rem; }
@@ -4103,6 +4115,41 @@ div:hover > .nav-available-sign {
 
 @media (prefers-reduced-motion: reduce) {
   .composer-photo-frame img { animation: none; }
+}
+
+/* The chain a follow-up follows, in the composer: newest first, each
+   Thought on a thread line down to the first. */
+.composer-chain { display: grid; gap: 0.75rem; }
+.composer-chain-item { position: relative; padding-left: 1.25rem; }
+
+.composer-chain-item::before {
+  content: "";
+  position: absolute;
+  top: 0.3rem;
+  left: 0.125rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.composer-chain-item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 1.05rem;
+  bottom: -0.6rem;
+  left: calc(0.375rem - 1px);
+  width: 2px;
+  border-radius: 1px;
+  background: color-mix(in oklch, var(--color-primary) 35%, transparent);
+}
+
+/* The admin list: a follow-up sits indented under the first Thought of
+   its chain, on a thread line. */
+.admin-follow-up {
+  margin-left: 1.25rem;
+  padding-left: 1rem;
+  border-left: 2px solid var(--color-base-300);
 }
 
 /* Echo previews (BrilliantFantasticWeb.EchoPreviews): each platform's
