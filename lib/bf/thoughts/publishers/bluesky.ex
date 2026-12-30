@@ -10,10 +10,15 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
      if not, the same request is sent again. Bluesky refuses a key it
      already has, so nothing posts twice.
 
-  Links, `#hashtags` and `@handles` that resolve become facets. A link
-  card becomes an external embed on the post the composer's review shows
-  it on (see `Text.Bluesky.card_index/2`); its image is uploaded when it's
-  under Bluesky's 1 MB limit.
+  Links, `#hashtags` and `@handles` that resolve become facets.
+
+  A post has photos or a link card, not both, and photos win. A Thought's
+  photos (up to 4) go on the first post as an images embed, with their
+  alt text and aspect ratio, each made to fit Bluesky's 1 MB limit; its
+  link then stays a link in the text. Otherwise a link card becomes an
+  external embed on the post the composer's review shows it on (see
+  `Text.Bluesky.card_index/2`); its image is uploaded when it's under the
+  limit.
 
   Deleting an Echo deletes each of its posts, replies first. Deleting a
   post that's already gone succeeds, so a delete that stopped partway is
@@ -23,10 +28,11 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
 
   alias BrilliantFantastic.{Connections, Media, Repo}
   alias BrilliantFantastic.Connections.AtProto
-  alias BrilliantFantastic.Thoughts.{Echo, Text}
+  alias BrilliantFantastic.Thoughts.{Echo, Photo, Text}
   alias BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread
 
-  @thumb_limit 1_000_000
+  # Bluesky's limit for an image blob, a card's or a photo's.
+  @blob_limit 1_000_000
 
   @impl true
   def publish(%Echo{} = echo) do
@@ -34,7 +40,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
          {:ok, echo, sent_before?} <- prepare(echo, connection) do
       if sent_before?,
         do: check_then_send(echo, connection),
-        else: send_thread(echo, connection, upload_thumb?: false)
+        else: send_thread(echo, connection, upload_again?: false)
     end
   end
 
@@ -95,7 +101,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
   defp prepare(%Echo{parts: [_ | _]} = echo, _connection), do: {:ok, echo, true}
 
   defp prepare(echo, connection) do
-    with {:ok, embed} <- embed(echo.thought.link_card, connection),
+    with {:ok, embed} <- embed(echo.thought, connection),
          {:ok, parts} <- build(echo.thought, embed, connection),
          {:ok, echo} <- echo |> Echo.changeset(%{parts: parts}) |> Repo.update() do
       {:ok, echo, false}
@@ -109,7 +115,8 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
   end
 
   defp build(thought, embed, connection) do
-    card_url = thought.link_card && thought.link_card.url
+    card = card(thought)
+    card_url = card && card.url
     service = connection.credentials["service"]
 
     texts = Text.Bluesky.thread(thought.body, card_url)
@@ -120,7 +127,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
         handle: connection.account_name,
         resolve_handle: &resolve_handle!(service, &1),
         embed: embed,
-        embed_index: card_url && Text.Bluesky.card_index(texts, card_url)
+        embed_index: embed_index(thought, texts, card_url)
       )
 
     {:ok, parts}
@@ -138,11 +145,55 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
     end
   end
 
-  defp embed(nil, _connection), do: {:ok, nil}
+  # Photos win over a link card.
+  defp card(%{images: [_ | _]}), do: nil
+  defp card(thought), do: thought.link_card
 
-  defp embed(card, connection) do
+  defp embed_index(%{images: [_ | _]}, _texts, _card_url), do: 0
+  defp embed_index(_thought, _texts, nil), do: nil
+  defp embed_index(_thought, texts, card_url), do: Text.Bluesky.card_index(texts, card_url)
+
+  defp embed(%{images: [_ | _] = images}, connection) do
+    with {:ok, blobs} <- upload_photos(images, connection) do
+      {:ok, Thread.images_embed(Enum.zip(images, blobs))}
+    end
+  end
+
+  defp embed(%{link_card: nil}, _connection), do: {:ok, nil}
+
+  defp embed(%{link_card: card}, connection) do
     with {:ok, thumb} <- upload_thumb(card, connection) do
       {:ok, Thread.external_embed(card, thumb)}
+    end
+  end
+
+  defp upload_photos(images, connection) do
+    Enum.reduce_while(images, {:ok, []}, fn image, {:ok, blobs} ->
+      case upload_photo(image, connection) do
+        {:ok, blob} -> {:cont, {:ok, blobs ++ [blob]}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp upload_photo(image, connection) do
+    with {:ok, bytes} <- read_photo(image.key),
+         {:ok, jpeg} <- fit_photo(bytes) do
+      upload_blob(jpeg, "image/jpeg", connection, "a photo")
+    end
+  end
+
+  defp read_photo(key) do
+    case Media.read(key) do
+      {:ok, bytes} -> {:ok, bytes}
+      {:error, reason} -> {:error, "Couldn't read a photo: #{inspect(reason)}"}
+    end
+  end
+
+  defp fit_photo(bytes) do
+    case Photo.fit(bytes, @blob_limit) do
+      {:ok, jpeg} -> {:ok, jpeg}
+      {:error, reason} -> {:error, {:refused, "A photo couldn't be made small enough: #{reason}"}}
     end
   end
 
@@ -151,18 +202,18 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
   defp upload_thumb(%{image_key: key}, connection) do
     with {:ok, bytes} <- read_image(key) do
       # Too big for a card's image: the card goes without one.
-      if byte_size(bytes) > @thumb_limit,
+      if byte_size(bytes) > @blob_limit,
         do: {:ok, nil},
-        else: upload_blob(bytes, MIME.from_path(key), connection)
+        else: upload_blob(bytes, MIME.from_path(key), connection, "the card's image")
     end
   end
 
-  defp upload_blob(bytes, mime_type, connection) do
+  defp upload_blob(bytes, mime_type, connection, what) do
     %{"service" => service, "access_jwt" => access_jwt} = connection.credentials
 
     case AtProto.upload_blob(service, access_jwt, bytes, mime_type) do
       {:ok, blob} -> {:ok, blob}
-      {:error, reason} -> {:error, "Couldn't upload the card's image: #{describe(reason)}"}
+      {:error, reason} -> {:error, "Couldn't upload #{what}: #{describe(reason)}"}
     end
   end
 
@@ -183,13 +234,13 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
            first.key
          ) do
       {:ok, record} -> published(echo, record)
-      {:error, :not_found} -> send_thread(echo, connection, upload_thumb?: true)
+      {:error, :not_found} -> send_thread(echo, connection, upload_again?: true)
       {:error, reason} -> {:error, "Couldn't check whether it posted: #{describe(reason)}"}
     end
   end
 
   defp send_thread(echo, connection, opts) do
-    with :ok <- reupload_thumb(echo, connection, opts[:upload_thumb?]),
+    with :ok <- reupload_blobs(echo, connection, opts[:upload_again?]),
          {:ok, response} <-
            AtProto.apply_writes(
              connection.credentials["service"],
@@ -206,19 +257,24 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky do
   end
 
   # Bluesky drops an image no post uses within about an hour, so a retry
-  # uploads it again. The same bytes make the same blob, so the posts
-  # don't change.
-  defp reupload_thumb(echo, connection, true) do
-    thumb = get_in(List.last(echo.parts).record, ["embed", "external", "thumb"])
+  # uploads the photos, or the card's image, again. The same bytes make
+  # the same blob, so the posts don't change.
+  defp reupload_blobs(echo, connection, true) do
+    embed = Enum.find_value(echo.parts, & &1.record["embed"])
 
-    if thumb do
-      with {:ok, _blob} <- upload_thumb(echo.thought.link_card, connection), do: :ok
-    else
-      :ok
+    case embed do
+      %{"$type" => "app.bsky.embed.images"} ->
+        with {:ok, _blobs} <- upload_photos(echo.thought.images, connection), do: :ok
+
+      %{"external" => %{"thumb" => _thumb}} ->
+        with {:ok, _blob} <- upload_thumb(echo.thought.link_card, connection), do: :ok
+
+      _no_blob ->
+        :ok
     end
   end
 
-  defp reupload_thumb(_echo, _connection, _upload?), do: :ok
+  defp reupload_blobs(_echo, _connection, _upload?), do: :ok
 
   defp published(echo, response) do
     [first | _] = echo.parts

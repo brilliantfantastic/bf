@@ -5,6 +5,7 @@ defmodule BrilliantFantastic.Thoughts.PhotoTest do
   alias BrilliantFantastic.Thoughts.Photo
   alias Vix.Vips.Image, as: VipsImage
   alias Vix.Vips.MutableImage
+  alias Vix.Vips.Operation
 
   # A JPEG the way a phone writes one: GPS position in its EXIF, and an
   # orientation tag saying it's on its side.
@@ -72,6 +73,33 @@ defmodule BrilliantFantastic.Thoughts.PhotoTest do
     test "rejects a JPEG that's cut short" do
       jpeg = phone_jpeg()
       assert Photo.process(binary_part(jpeg, 0, div(byte_size(jpeg), 3))) == {:error, :unreadable}
+    end
+  end
+
+  describe "fit/2" do
+    # Noise doesn't compress, so it makes a big JPEG.
+    defp noisy_jpeg(width, height) do
+      {:ok, noise} = Operation.gaussnoise(width, height, sigma: 80.0)
+      {:ok, jpeg} = Image.write(noise, :memory, suffix: ".jpg", quality: 95)
+      jpeg
+    end
+
+    test "leaves a JPEG that fits as it is" do
+      jpeg = phone_jpeg()
+      assert Photo.fit(jpeg, 1_000_000) == {:ok, jpeg}
+    end
+
+    test "makes a big JPEG small enough, the same way each time" do
+      jpeg = noisy_jpeg(2048, 1536)
+      assert byte_size(jpeg) > 1_000_000
+
+      assert {:ok, smaller} = Photo.fit(jpeg, 1_000_000)
+      assert byte_size(smaller) <= 1_000_000
+      assert Photo.fit(jpeg, 1_000_000) == {:ok, smaller}
+    end
+
+    test "gives up when even the smallest step is too big" do
+      assert Photo.fit(noisy_jpeg(2048, 1536), 1_000) == {:error, :too_large}
     end
   end
 

@@ -45,6 +45,39 @@ defmodule BrilliantFantastic.Thoughts.Photo do
     end
   end
 
+  # Smaller and smaller, until a JPEG fits a platform's limit.
+  @fits [{2048, 80}, {1600, 80}, {1600, 70}, {1280, 70}, {1024, 65}]
+
+  @doc """
+  A stored photo's JPEG, made small enough for a platform that takes at
+  most `max_bytes`: as it is when it fits, otherwise smaller and more
+  compressed, a step at a time. The same JPEG always gives the same
+  result, so a retry uploads the same bytes.
+  """
+  @spec fit(binary(), pos_integer()) :: {:ok, binary()} | {:error, :too_large | :unreadable}
+  def fit(jpeg, max_bytes) when byte_size(jpeg) <= max_bytes, do: {:ok, jpeg}
+
+  def fit(jpeg, max_bytes) do
+    case Image.from_binary(jpeg) do
+      {:ok, image} ->
+        Enum.find_value(@fits, {:error, :too_large}, &fit_step(image, &1, max_bytes))
+
+      {:error, _reason} ->
+        {:error, :unreadable}
+    end
+  end
+
+  defp fit_step(image, {side, quality}, max_bytes) do
+    with {:ok, smaller} <- Image.thumbnail(image, side, resize: :down),
+         {:ok, bytes} <-
+           Image.write(smaller, :memory, suffix: ".jpg", quality: quality, strip_metadata: true),
+         true <- byte_size(bytes) <= max_bytes do
+      {:ok, bytes}
+    else
+      _too_big -> nil
+    end
+  end
+
   @doc """
   Processes a photo and stores it, returning the public JPEG's key and
   size, the attributes of a `BrilliantFantastic.Thoughts.Image` without

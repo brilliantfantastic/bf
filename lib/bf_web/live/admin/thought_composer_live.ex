@@ -309,11 +309,14 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     %{body: body, card: card} = socket.assigns
     card_url = card && card.url
     linkedin = Text.LinkedIn.post(body, card_url)
+    # On Bluesky, photos win over the card, and the link stays in the text.
+    bluesky_card = if socket.assigns.photos == [], do: card
 
     linkedin_over? = String.length(linkedin) > Text.LinkedIn.limit()
 
     assign(socket,
-      thread: Text.Bluesky.thread(body, card_url),
+      bluesky_card: bluesky_card,
+      thread: Text.Bluesky.thread(body, bluesky_card && bluesky_card.url),
       linkedin: linkedin,
       linkedin_over?: linkedin_over?,
       # Something to say, short enough for every platform switched on, and
@@ -448,11 +451,20 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
                 <li :for={{post, index} <- Enum.with_index(@thread, 1)} id={"bluesky-split-#{index}"}>
                   <p class="whitespace-pre-wrap text-sm" phx-no-format><.bluesky_text text={post} handles={@handles} /></p>
                   <p
-                    :if={@card && index == card_post(@thread, @card)}
+                    :if={@photos != [] and index == 1}
+                    id="bluesky-split-photos"
+                    class="mt-2 flex items-center gap-1.5 text-xs text-base-content/60"
+                  >
+                    <.icon name="hero-photo" class="size-3.5" />
+                    {photo_count(@photos)}
+                  </p>
+                  <p
+                    :if={@bluesky_card && index == card_post(@thread, @bluesky_card)}
                     id="bluesky-split-card"
                     class="mt-2 flex items-center gap-1.5 text-xs text-base-content/60"
                   >
-                    <.icon name="hero-photo" class="size-3.5" /> Link card · {Text.site(@card.url)}
+                    <.icon name="hero-link" class="size-3.5" />
+                    Link card · {Text.site(@bluesky_card.url)}
                   </p>
                   <span class="mt-1 block text-right text-xs text-base-content/50">
                     {String.length(post)}/{Text.Bluesky.limit()}
@@ -525,9 +537,13 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
                 <span class="text-base-content/50">· {index}/{length(@thread)}</span>
               </p>
               <p class="whitespace-pre-wrap"><.bluesky_text text={post} handles={@handles} /></p>
-              <.review_photos :if={index == 1} id="review-bluesky-photos" photos={@photos} />
-              <div :if={@card && @photos == [] && index == card_post(@thread, @card)} class="mt-3">
-                <.card card={@card} />
+              <.review_photos
+                :if={@photos != [] and index == 1}
+                id="review-bluesky-photos"
+                photos={@photos}
+              />
+              <div :if={@bluesky_card && index == card_post(@thread, @bluesky_card)} class="mt-3">
+                <.card card={@bluesky_card} />
               </div>
             </li>
           </ol>
@@ -553,7 +569,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           <div :if={"linkedin" in @on} class="rounded-box border border-base-300 p-4">
             <p class="mb-2 text-sm font-semibold">{@connections["linkedin"].account}</p>
             <p class="whitespace-pre-wrap">{@linkedin}</p>
-            <.review_photos id="review-linkedin-photos" photos={@photos} />
+            <.review_photos :if={@photos != []} id="review-linkedin-photos" photos={@photos} />
             <div :if={@card && @photos == []} class="mt-3"><.card card={@card} /></div>
           </div>
         </.review_section>
@@ -591,6 +607,26 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
     do: "#{div(n, 1000)},#{n |> rem(1000) |> Integer.to_string() |> String.pad_leading(3, "0")}"
 
   defp format_count(n), do: Integer.to_string(n)
+
+  defp photo_count([_]), do: "1 photo"
+  defp photo_count(photos), do: "#{length(photos)} photos"
+
+  attr :id, :string, required: true
+  attr :photos, :list, required: true
+
+  # The photos as a platform shows them on a post: a grid, alt text on each.
+  defp review_photos(assigns) do
+    ~H"""
+    <ul
+      id={@id}
+      class={["review-photos mt-3", "review-photos-#{length(@photos)}"]}
+    >
+      <li :for={photo <- @photos}>
+        <img src={Media.url(photo.key)} alt={photo.alt} />
+      </li>
+    </ul>
+    """
+  end
 
   defp photos_waiting(photos) do
     if Enum.any?(photos, &(&1.status == :storing)),
@@ -813,27 +849,6 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
           <.icon name="hero-globe-alt" class="size-3.5" /> {Text.site(@card.url)}
         </p>
       </div>
-    </div>
-    """
-  end
-
-  attr :id, :string, required: true
-  attr :photos, :list, required: true
-
-  # The photos as a post in the review shows them, none if there are none.
-  defp review_photos(assigns) do
-    ~H"""
-    <div
-      :if={@photos != []}
-      id={@id}
-      class={["mt-3 grid gap-1", length(@photos) > 1 && "grid-cols-2"]}
-    >
-      <img
-        :for={photo <- @photos}
-        src={Media.url(photo.key)}
-        alt={photo.alt}
-        class="aspect-square w-full rounded-field object-cover"
-      />
     </div>
     """
   end
