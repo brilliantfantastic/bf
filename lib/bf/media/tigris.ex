@@ -23,6 +23,12 @@ defmodule BrilliantFantastic.Media.Tigris do
     Req.head(req(opts), url: path(key, opts))
   end
 
+  @doc "Deletes the object at a key."
+  @spec delete_object(String.t(), keyword()) :: {:ok, Req.Response.t()} | {:error, Exception.t()}
+  def delete_object(key, opts) do
+    Req.delete(req(opts), url: path(key, opts))
+  end
+
   defp path(key, opts), do: "/#{Keyword.fetch!(opts, :bucket)}/#{key}"
 
   defp req(opts) do

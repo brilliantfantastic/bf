@@ -63,6 +63,36 @@ defmodule BrilliantFantastic.Thoughts.DeleteTest do
       refute_enqueued(worker: Workers.DeleteEcho)
     end
 
+    test "queues deleting its files from Tigris, and keeps their keys" do
+      thought =
+        thought_fixture(%{
+          images: [%{key: "thoughts/photos/a.jpg"}],
+          link_card: %{url: "https://example.com", image_key: "thoughts/cards/b.webp"},
+          video: %{key: "thoughts/c.mp4", poster_key: "thoughts/c.webp"}
+        })
+
+      assert {:ok, deleted} = Thoughts.delete_thought(thought)
+
+      assert_enqueued(
+        worker: Workers.DeleteMedia,
+        args: %{
+          keys: [
+            "thoughts/photos/a.jpg",
+            "thoughts/cards/b.webp",
+            "thoughts/c.mp4",
+            "thoughts/c.webp"
+          ]
+        }
+      )
+
+      assert [%{key: "thoughts/photos/a.jpg"}] = Repo.reload!(deleted).images
+    end
+
+    test "queues no file deleting for a Thought without files" do
+      assert {:ok, _deleted} = Thoughts.delete_thought(thought_fixture(%{}))
+      refute_enqueued(worker: Workers.DeleteMedia)
+    end
+
     test "won't delete a Thought twice" do
       thought = thought_fixture(%{})
       {:ok, deleted} = Thoughts.delete_thought(thought)

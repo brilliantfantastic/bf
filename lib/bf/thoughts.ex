@@ -229,9 +229,23 @@ defmodule BrilliantFantastic.Thoughts do
     |> Repo.insert_or_update()
   end
 
-  @doc "Throws a draft away."
+  @doc """
+  Throws a draft away, with a `Workers.DeleteMedia` job for its photos,
+  in one transaction.
+  """
   @spec discard_draft(Draft.t()) :: :ok
-  def discard_draft(%Draft{} = draft), do: delete_draft(draft)
+  def discard_draft(%Draft{id: id}) do
+    {:ok, :ok} = Repo.transact(fn -> discard(id) end)
+    :ok
+  end
+
+  # The photos are the deleted row's, so they're the draft's as last saved.
+  defp discard(id) do
+    case Repo.delete_all(from(d in Draft, where: d.id == ^id, select: d)) do
+      {1, [draft]} -> with :ok <- delete_media(draft), do: {:ok, :ok}
+      {0, []} -> {:ok, :ok}
+    end
+  end
 
   # A draft already gone, published or discarded in another tab, is fine.
   defp delete_draft(nil), do: :ok
@@ -248,8 +262,9 @@ defmodule BrilliantFantastic.Thoughts do
   home page, the feed and the sitemap at once, and its page answers 410.
   Its number is never used again. Its follow-ups stay up, no longer
   following it. Each of its Echoes not deleted already is `deleting`, with
-  a `Workers.DeleteEcho` job to take it off its platform. All in one
-  transaction.
+  a `Workers.DeleteEcho` job to take it off its platform, and a
+  `Workers.DeleteMedia` job deletes its files from Tigris. All in one
+  transaction. The Thought keeps its media keys.
   """
   @spec delete_thought(Thought.t()) ::
           {:ok, Thought.t()} | {:error, :already_deleted | Ecto.Changeset.t()}
@@ -263,7 +278,8 @@ defmodule BrilliantFantastic.Thoughts do
              |> Repo.update(),
            {_count, _rows} <-
              Repo.update_all(where(Thought, follows_id: ^thought.id), set: [follows_id: nil]),
-           {:ok, echoes} <- delete_echoes(Enum.reject(thought.echoes, &(&1.state == :deleted))) do
+           {:ok, echoes} <- delete_echoes(Enum.reject(thought.echoes, &(&1.state == :deleted))),
+           :ok <- delete_media(thought) do
         {:ok, {deleted, echoes}}
       end
     end)
@@ -301,6 +317,33 @@ defmodule BrilliantFantastic.Thoughts do
   @spec deleted?(integer()) :: boolean()
   def deleted?(number) do
     Repo.exists?(from t in Thought, where: t.number == ^number and not is_nil(t.deleted_at))
+  end
+
+  @doc """
+  Queues a `Workers.DeleteMedia` job for every deleted Thought with
+  files, for Thoughts deleted before their files were deleted with them.
+  Returns how many jobs were queued. A key still in use is skipped, so
+  running it again is safe.
+  """
+  @spec delete_deleted_media() :: non_neg_integer()
+  def delete_deleted_media do
+    jobs =
+      from(t in Thought, where: not is_nil(t.deleted_at), order_by: t.id)
+      |> Repo.all()
+      |> Enum.map(&Workers.DeleteMedia.new_for/1)
+      |> Enum.reject(&is_nil/1)
+
+    jobs |> Oban.insert_all() |> length()
+  end
+
+  defp delete_media(thought_or_draft) do
+    case Workers.DeleteMedia.new_for(thought_or_draft) do
+      nil ->
+        :ok
+
+      job ->
+        with {:ok, _job} <- Oban.insert(job), do: :ok
+    end
   end
 
   defp delete_echoes(echoes) do
