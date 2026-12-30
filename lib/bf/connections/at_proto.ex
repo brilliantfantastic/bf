@@ -157,6 +157,25 @@ defmodule BrilliantFantastic.Connections.AtProto do
     end
   end
 
+  @doc """
+  An account's Bluesky profile, such as `"displayName"` and `"avatar"` (a
+  URL), asked of the signed-in account's PDS, which passes it on to
+  Bluesky.
+  """
+  @spec get_profile(String.t(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  def get_profile(service, access_jwt, actor) do
+    case req(service)
+         |> Req.get(
+           url: "/xrpc/app.bsky.actor.getProfile",
+           auth: {:bearer, access_jwt},
+           params: [actor: actor]
+         ) do
+      {:ok, %Req.Response{status: 200, body: %{} = body}} -> {:ok, body}
+      {:ok, %Req.Response{status: status, body: body}} -> {:error, {:http, status, body}}
+      {:error, exception} -> {:error, exception}
+    end
+  end
+
   @doc "The DID a handle belongs to, or `{:error, :not_found}`."
   @spec resolve_handle(String.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
   def resolve_handle(service, handle) do

@@ -40,6 +40,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerFollowUpTest do
 
     lv |> form("#thought-form") |> render_submit()
     assert has_element?(lv, "#review-bluesky-reply-note", "Replies to ##{last.number}")
+    assert has_element?(lv, "#review-bluesky-parent", "Still broken.")
     assert has_element?(lv, "#review-site", "It's broken.")
     assert has_element?(lv, "#review-site", "Fixed it.")
 
@@ -61,6 +62,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerFollowUpTest do
 
     lv |> form("#thought-form") |> render_submit()
     assert has_element?(lv, "#review-site", "More.")
+    refute has_element?(lv, "#review-bluesky-parent")
   end
 
   test "can be made a new Thought instead", %{conn: conn} do
@@ -140,6 +142,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerFollowUpTest do
 
     lv |> form("#thought-form") |> render_submit()
     assert has_element?(lv, "#review-linkedin-comment-note", "##{earlier.number}")
+    assert has_element?(lv, "#review-linkedin-root", earlier.body)
+    assert has_element?(lv, "#review-linkedin-comment", "More.")
     lv |> element("#back-button") |> render_click()
 
     lv |> form("#thought-form", thought: %{body: String.duplicate("a", 1300)}) |> render_change()

@@ -85,19 +85,36 @@ defmodule BrilliantFantastic.Connections do
   ## Bluesky
 
   @doc """
-  Signs in to Bluesky with the app password and saves the session.
+  Signs in to Bluesky with the app password and saves the session, with
+  the account's display name and avatar. A profile that can't be read is
+  left as it was; it only dresses up the composer's previews.
   """
   @spec connect_bluesky() :: {:ok, Connection.t()} | {:error, :not_configured | term()}
   def connect_bluesky do
+    with {:ok, session} <- sign_in_bluesky() do
+      session
+      |> bluesky_attrs()
+      |> Map.merge(bluesky_profile(session))
+      |> then(&save(:bluesky, &1))
+    end
+  end
+
+  defp sign_in_bluesky do
     config = bluesky_config()
 
-    if configured?(:bluesky) do
-      with {:ok, session} <-
-             AtProto.create_session(config[:service], config[:handle], config[:app_password]) do
-        save_bluesky(session)
-      end
-    else
-      {:error, :not_configured}
+    if configured?(:bluesky),
+      do: AtProto.create_session(config[:service], config[:handle], config[:app_password]),
+      else: {:error, :not_configured}
+  end
+
+  defp bluesky_profile(session) do
+    case AtProto.get_profile(session["service"], session["access_jwt"], session["did"]) do
+      {:ok, profile} ->
+        %{display_name: blank_to_nil(profile["displayName"]), avatar_url: profile["avatar"]}
+
+      {:error, reason} ->
+        Logger.info("Couldn't read the Bluesky profile: #{inspect(reason)}")
+        %{}
     end
   end
 
@@ -130,10 +147,11 @@ defmodule BrilliantFantastic.Connections do
     end
   end
 
+  # Signing in again keeps the profile saved when an admin connected.
   defp sign_in_again do
-    case connect_bluesky() do
-      {:ok, connection} ->
-        {:ok, connection}
+    case sign_in_bluesky() do
+      {:ok, session} ->
+        save_bluesky(session)
 
       {:error, reason} when reason in [:unauthorized, :not_configured] ->
         {:error, :reconnect_needed}
@@ -152,13 +170,15 @@ defmodule BrilliantFantastic.Connections do
 
   defp fresh?(_jwt, _now), do: false
 
-  defp save_bluesky(session) do
-    save(:bluesky, %{
+  defp save_bluesky(session), do: save(:bluesky, bluesky_attrs(session))
+
+  defp bluesky_attrs(session) do
+    %{
       account_id: session["did"],
       account_name: session["handle"],
       credentials: Map.take(session, ["service", "access_jwt", "refresh_jwt"]),
       expires_at: nil
-    })
+    }
   end
 
   @doc """
@@ -186,8 +206,8 @@ defmodule BrilliantFantastic.Connections do
 
   @doc """
   Finishes the LinkedIn OAuth flow: trades the code for a token, looks up
-  the member, and saves the token, the scope it was granted, its expiry
-  and the member URN.
+  the member, and saves the token, the scope it was granted, its expiry,
+  the member URN, and their name and picture.
   """
   @spec connect_linkedin(String.t(), String.t(), DateTime.t()) ::
           {:ok, Connection.t()} | {:error, term()}
@@ -200,6 +220,8 @@ defmodule BrilliantFantastic.Connections do
       save(:linkedin, %{
         account_id: "urn:li:person:" <> member_id,
         account_name: member["name"],
+        display_name: member["name"],
+        avatar_url: member["picture"],
         credentials: %{"access_token" => token, "scope" => grant["scope"]},
         expires_at: now |> DateTime.add(expires_in, :second) |> DateTime.truncate(:second)
       })
@@ -244,4 +266,6 @@ defmodule BrilliantFantastic.Connections do
   defp linkedin_config, do: Application.get_env(:bf, :linkedin, [])
 
   defp present?(value), do: is_binary(value) and value != ""
+
+  defp blank_to_nil(value), do: if(present?(value), do: value)
 end
