@@ -146,7 +146,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
       <.link :if={@cut} navigate={thought_path(@t)} class="thought-more">Keep reading</.link>
       <.link_card t={@t} />
       <.quote_card t={@t} />
-      <.thought_images t={@t} />
+      <.thought_images t={@t} id={"logbook-photos-#{@t.number}"} />
       <.thought_video t={@t} />
       <p class="thought-meta thought-foot">
         <.link navigate={thought_path(@t)}>
@@ -229,7 +229,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
       "billboard-tone-#{@tone}",
       (@t.images != [] || @t.video) && "has-images"
     ]}>
-      <.thought_images t={@t} />
+      <.thought_images t={@t} id={"billboard-photos-#{@t.number}"} />
       <.thought_video t={@t} />
       <div>
         <.link :if={@before} navigate={thought_path(@before)} class="billboard-before">
@@ -312,7 +312,7 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
         <.link navigate={~p"/thoughts"} class="thought-more">&larr; Back to the wall</.link>
       </aside>
       <article>
-        <.thought_images t={@thought} />
+        <.thought_images t={@thought} id={"pinboard-photos-#{@thought.number}"} />
         <.thought_video t={@thought} />
         <.thought_body t={@thought} class={size(@thought)} />
         <.link_card t={@thought} />
@@ -390,24 +390,182 @@ defmodule BrilliantFantasticWeb.ThoughtComponents do
   end
 
   attr :t, :map, required: true
+  attr :id, :string, required: true, doc: "unique per view, as pages render every view"
 
   # Each photo opens full size in the viewer (see `thought_viewer/1`).
+  #
+  # Two or more photos are a flip-through stack, like Cover Flow: a
+  # scroll-snap strip with the first photo in front. The hook angles the
+  # neighbours, runs the buttons and arrow keys, and keeps the count. A click
+  # on a side photo brings it to the front instead of opening the viewer.
+  # Without JS it's a plain swipeable strip.
   defp thought_images(assigns) do
+    assigns = assign(assigns, :count, length(assigns.t.images))
+
     ~H"""
-    <div :if={@t.images != []} class={["thought-images", "thought-images-#{length(@t.images)}"]}>
-      <button
-        :for={image <- @t.images}
-        type="button"
-        class="thought-zoom"
-        data-viewer-group={@t.number}
-        data-viewer-type="image"
-        data-viewer-src={media_url(image.key)}
-        data-viewer-alt={image.alt}
-        aria-label={"Open photo full size: #{image.alt}"}
-      >
-        <img src={media_url(image.key)} alt={image.alt} />
-      </button>
+    <div :if={@count == 1} class="thought-images thought-images-1">
+      <.thought_zoom :for={image <- @t.images} t={@t} image={image} />
     </div>
+    <div
+      :if={@count > 1}
+      id={@id}
+      class="thought-images thought-flow"
+      role="region"
+      aria-roledescription="carousel"
+      aria-label={"#{@count} photos"}
+      phx-hook=".ThoughtFlow"
+      phx-update="ignore"
+    >
+      <div class="thought-flow-track" data-flow-track>
+        <div
+          :for={{image, i} <- Enum.with_index(@t.images)}
+          id={"#{@id}-#{i}"}
+          class="thought-flow-slide"
+          role="group"
+          aria-roledescription="slide"
+          aria-label={"Photo #{i + 1} of #{@count}"}
+          aria-current={i == 0 && "true"}
+          data-flow-slide
+        >
+          <.thought_zoom t={@t} image={image} />
+        </div>
+      </div>
+      <div class="thought-flow-controls">
+        <button
+          type="button"
+          id={"#{@id}-prev"}
+          class="thought-flow-prev"
+          aria-label="Previous photo"
+          aria-controls={@id}
+          aria-disabled="true"
+          data-flow-prev
+        >
+          <.icon name="hero-chevron-left" class="size-5" />
+        </button>
+        <p id={"#{@id}-count"} class="thought-flow-count thought-meta" aria-live="polite">
+          <span data-flow-current>1</span> / {@count}
+        </p>
+        <button
+          type="button"
+          id={"#{@id}-next"}
+          class="thought-flow-next"
+          aria-label="Next photo"
+          aria-controls={@id}
+          data-flow-next
+        >
+          <.icon name="hero-chevron-right" class="size-5" />
+        </button>
+      </div>
+    </div>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".ThoughtFlow">
+      export default {
+        mounted() {
+          this.track = this.el.querySelector("[data-flow-track]");
+          this.slides = [...this.el.querySelectorAll("[data-flow-slide]")];
+          this.current = this.el.querySelector("[data-flow-current]");
+          this.prev = this.el.querySelector("[data-flow-prev]");
+          this.next = this.el.querySelector("[data-flow-next]");
+          this.active = -1;
+
+          // Swipes and trackpad scrolls move the strip natively. Follow them.
+          this.track.addEventListener("scroll", () => {
+            cancelAnimationFrame(this.frame);
+            this.frame = requestAnimationFrame(() => this.setActive(this.nearest()));
+          }, { passive: true });
+
+          // Captured, so a side photo flips to the front before the viewer
+          // sees the click. The photo in front opens the viewer as usual.
+          this.el.addEventListener("click", (e) => {
+            const slide = e.target.closest("[data-flow-slide]");
+            if (slide && this.slides.indexOf(slide) !== this.active) {
+              e.preventDefault();
+              e.stopPropagation();
+              this.go(this.slides.indexOf(slide));
+            }
+            if (e.target.closest("[data-flow-prev]")) this.go(this.active - 1);
+            if (e.target.closest("[data-flow-next]")) this.go(this.active + 1);
+          }, true);
+
+          this.el.addEventListener("keydown", (e) => {
+            const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+            if (!by) return;
+            e.preventDefault();
+            const onSlide = e.target.closest("[data-flow-slide]");
+            this.go(this.active + by);
+            if (onSlide) this.focusActive();
+          });
+
+          // Tabbing to a side photo brings it to the front, so Enter opens
+          // the photo that has focus. Clicks are handled above.
+          this.el.addEventListener("focusin", (e) => {
+            const slide = e.target.closest("[data-flow-slide]");
+            if (slide && e.target.matches(":focus-visible")) this.go(this.slides.indexOf(slide));
+          });
+
+          this.el.dataset.flowReady = "";
+          this.setActive(0);
+        },
+
+        destroyed() {
+          cancelAnimationFrame(this.frame);
+        },
+
+        nearest() {
+          const middle = this.track.scrollLeft + this.track.clientWidth / 2;
+          let best = 0;
+          this.slides.forEach((slide, i) => {
+            const distance = (s) => Math.abs(s.offsetLeft + s.offsetWidth / 2 - middle);
+            if (distance(slide) < distance(this.slides[best])) best = i;
+          });
+          return best;
+        },
+
+        go(index) {
+          const i = Math.max(0, Math.min(this.slides.length - 1, index));
+          const slide = this.slides[i];
+          const left = slide.offsetLeft - (this.track.clientWidth - slide.offsetWidth) / 2;
+          this.track.scrollTo({ left });
+          this.setActive(i);
+        },
+
+        focusActive() {
+          this.slides[this.active].querySelector("button").focus({ preventScroll: true });
+        },
+
+        // CSS angles each photo by its distance from the front one.
+        setActive(i) {
+          if (i === this.active) return;
+          this.active = i;
+          this.slides.forEach((slide, n) => {
+            slide.dataset.offset = Math.max(-2, Math.min(2, n - i));
+            if (n === i) slide.setAttribute("aria-current", "true");
+            else slide.removeAttribute("aria-current");
+          });
+          this.current.textContent = i + 1;
+          this.prev.setAttribute("aria-disabled", String(i === 0));
+          this.next.setAttribute("aria-disabled", String(i === this.slides.length - 1));
+        }
+      };
+    </script>
+    """
+  end
+
+  attr :t, :map, required: true
+  attr :image, :map, required: true
+
+  defp thought_zoom(assigns) do
+    ~H"""
+    <button
+      type="button"
+      class="thought-zoom"
+      data-viewer-group={@t.number}
+      data-viewer-type="image"
+      data-viewer-src={media_url(@image.key)}
+      data-viewer-alt={@image.alt}
+      aria-label={"Open photo full size: #{@image.alt}"}
+    >
+      <img src={media_url(@image.key)} alt={@image.alt} />
+    </button>
     """
   end
 

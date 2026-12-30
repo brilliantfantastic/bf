@@ -122,6 +122,58 @@ defmodule BrilliantFantasticWeb.ThoughtLiveTest do
     end
   end
 
+  describe "a Thought's photos" do
+    setup do
+      images = for n <- 1..3, do: %{key: "thoughts/flow-#{n}.webp", alt: "Photo number #{n}"}
+      %{thought: thought_fixture(%{number: 40, body: "Three photos.", images: images})}
+    end
+
+    test "one photo shows on its own, as before", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/thoughts/4")
+      assert has_element?(view, "#thought-logbook .thought-images-1 button.thought-zoom img")
+      refute has_element?(view, ".thought-flow")
+    end
+
+    test "several photos flip through, with labelled buttons and a count", %{
+      conn: conn,
+      thought: thought
+    } do
+      {:ok, view, _html} = live(conn, ~p"/thoughts/#{thought.number}")
+      flow = "#logbook-photos-40"
+
+      assert has_element?(view, "#{flow}.thought-flow[phx-hook][role='region']")
+      assert has_element?(view, "#{flow}-0[aria-current='true'][aria-label='Photo 1 of 3']")
+      assert has_element?(view, "#{flow}-2[aria-label='Photo 3 of 3']")
+      refute has_element?(view, "#{flow}-1[aria-current]")
+      assert has_element?(view, "#{flow}-prev[aria-label='Previous photo']")
+      assert has_element?(view, "#{flow}-next[aria-label='Next photo']")
+      assert has_element?(view, "#{flow}-count", "1 / 3")
+
+      for image <- thought.images do
+        assert has_element?(view, "#{flow} img[alt='#{image.alt}']")
+      end
+    end
+
+    test "every photo still opens in the viewer, as one group", %{conn: conn, thought: thought} do
+      {:ok, view, _html} = live(conn, ~p"/thoughts/#{thought.number}")
+
+      for {image, i} <- Enum.with_index(thought.images) do
+        assert has_element?(
+                 view,
+                 "#logbook-photos-40-#{i} button.thought-zoom[data-viewer-group='40']" <>
+                   "[data-viewer-src='#{Media.url(image.key)}']"
+               )
+      end
+    end
+
+    test "flip through in the Logbook and Large views, not the Grid", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/thoughts")
+      assert has_element?(view, "#thoughts-logbook #logbook-photos-40.thought-flow")
+      assert has_element?(view, "#thoughts-billboard #billboard-photos-40.thought-flow")
+      refute has_element?(view, "#thoughts-pinboard .thought-flow")
+    end
+  end
+
   test "the home page shows the latest Thoughts", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
     assert has_element?(view, "#thoughts-home-logbook a[href='/thoughts']")
