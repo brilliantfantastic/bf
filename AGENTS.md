@@ -18,7 +18,7 @@ Thoughts' photos and videos are served from the public Tigris bucket `media.bf.l
 
 Photos an admin uploads are also kept untouched in a private bucket, `uploads.bf.lol` (`config :bf, :media_uploads_bucket`), and never served. Only the processed JPEG, with no metadata, goes to `media.bf.lol` (see `BrilliantFantastic.Thoughts.Photo`).
 
-Deleting a Thought, or discarding a draft, deletes its files from both buckets with a `Workers.DeleteMedia` job. A key a live Thought or a draft still uses is kept: link card images are shared by content, and a published draft's photos are its Thought's. The Thought row keeps its keys. `mix bf.delete_deleted_media` queues the same job for Thoughts deleted before this.
+Deleting a Thought, or discarding a draft, deletes its files from both buckets with a `Workers.DeleteMedia` job. A key a live Thought or a draft still uses is kept: link card images are shared by content, and a published draft's photos are its Thought's. The Thought row keeps its keys.
 
 After changing `robots.txt`, upload it with the Tigris CLI:
 

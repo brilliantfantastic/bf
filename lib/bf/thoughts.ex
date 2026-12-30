@@ -319,23 +319,6 @@ defmodule BrilliantFantastic.Thoughts do
     Repo.exists?(from t in Thought, where: t.number == ^number and not is_nil(t.deleted_at))
   end
 
-  @doc """
-  Queues a `Workers.DeleteMedia` job for every deleted Thought with
-  files, for Thoughts deleted before their files were deleted with them.
-  Returns how many jobs were queued. A key still in use is skipped, so
-  running it again is safe.
-  """
-  @spec delete_deleted_media() :: non_neg_integer()
-  def delete_deleted_media do
-    jobs =
-      from(t in Thought, where: not is_nil(t.deleted_at), order_by: t.id)
-      |> Repo.all()
-      |> Enum.map(&Workers.DeleteMedia.new_for/1)
-      |> Enum.reject(&is_nil/1)
-
-    jobs |> Oban.insert_all() |> length()
-  end
-
   defp delete_media(thought_or_draft) do
     case Workers.DeleteMedia.new_for(thought_or_draft) do
       nil ->
