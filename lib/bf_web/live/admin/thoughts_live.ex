@@ -283,6 +283,16 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
             >
               {Calendar.strftime(thought.published_at, "%b %-d, %Y")}
             </time>
+            <.link
+              :if={!thought.deleted_at}
+              id={"#{dom_id}-follow-up"}
+              navigate={~p"/admin/thoughts/new?follows=#{thought.number}"}
+              aria-label={"Follow up on Thought ##{thought.number}"}
+              title="Follow up"
+              class="btn btn-ghost btn-xs btn-square relative z-10 self-center text-base-content/40 opacity-60 transition hover:text-primary hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
+            >
+              <.icon name="hero-arrow-turn-down-right" class="size-4" />
+            </.link>
             <button
               :if={!thought.deleted_at}
               id={"#{dom_id}-delete"}

@@ -32,6 +32,21 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.ThreadTest do
            }
   end
 
+  test "build/2 with :reply_to continues another thread: the first post replies to it" do
+    root = %{"uri" => "at://did:plc:jamie/app.bsky.feed.post/root", "cid" => "bafyroot"}
+    parent = %{"uri" => "at://did:plc:jamie/app.bsky.feed.post/last", "cid" => "bafylast"}
+
+    [first, second] =
+      Thread.build(["One.", "Two."], @opts ++ [reply_to: %{"root" => root, "parent" => parent}])
+
+    assert first.record["reply"] == %{"root" => root, "parent" => parent}
+
+    assert second.record["reply"] == %{
+             "root" => root,
+             "parent" => %{"uri" => first.uri, "cid" => first.cid}
+           }
+  end
+
   test "build/2 gives each post its key, CID, and a createdAt a millisecond after the last" do
     parts = Thread.build(["One.", "Two."], @opts)
 

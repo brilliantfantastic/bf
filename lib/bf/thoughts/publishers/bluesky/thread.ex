@@ -28,6 +28,8 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread do
     * `:resolve_handle`: a handle's DID, or `nil`, for mentions (required)
     * `:embed`: an embed, such as a link card
     * `:embed_index`: which post (from 0) gets the embed (default the last)
+    * `:reply_to`: for a follow-up, the `"root"` and `"parent"` refs of
+      the post it replies to, so the whole thread continues that one
     * `:time`: when the first post was written (default now)
   """
   @spec build([String.t()], keyword()) :: [map()]
@@ -36,6 +38,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread do
     handle = Keyword.fetch!(opts, :handle)
     resolve_handle = Keyword.fetch!(opts, :resolve_handle)
     embed = Keyword.get(opts, :embed)
+    reply_to = Keyword.get(opts, :reply_to)
     time = Keyword.get_lazy(opts, :time, &DateTime.utc_now/0)
 
     # A Thought that's only a link card still makes one post.
@@ -55,7 +58,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread do
           "langs" => ["en"]
         }
         |> put_unless_empty("facets", Text.Bluesky.facets(text, resolve_handle))
-        |> put_unless_empty("reply", reply(parts))
+        |> put_unless_empty("reply", reply(parts, reply_to))
         |> put_unless_empty("embed", if(index == embed_index, do: embed))
 
       part = %{
@@ -118,12 +121,13 @@ defmodule BrilliantFantastic.Thoughts.Publishers.Bluesky.Thread do
 
   defp aspect_ratio(_image), do: nil
 
-  # The first post is the root; the one just above is the parent.
-  defp reply([]), do: nil
+  # The first post is the root, unless the thread replies to another
+  # post, whose root it shares; the one just above is the parent.
+  defp reply([], reply_to), do: reply_to
 
-  defp reply([root | _] = parts) do
-    parent = List.last(parts)
-    %{"root" => ref(root), "parent" => ref(parent)}
+  defp reply([first | _] = parts, reply_to) do
+    root = if reply_to, do: reply_to["root"], else: ref(first)
+    %{"root" => root, "parent" => ref(List.last(parts))}
   end
 
   defp ref(part), do: %{"uri" => part.uri, "cid" => part.cid}

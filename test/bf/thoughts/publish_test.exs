@@ -69,4 +69,25 @@ defmodule BrilliantFantastic.Thoughts.PublishTest do
     thought_fixture(%{number: 3})
     assert Thoughts.last_platforms() == []
   end
+
+  test "publish/2 with :follows_id follows the last Thought in that one's chain" do
+    first = thought_fixture()
+    second = thought_fixture(%{follows: first})
+
+    assert {:ok, thought} =
+             Thoughts.publish(%{body: "And another thing", follows_id: first.id}, [])
+
+    assert thought.follows_id == second.id
+    assert Enum.map(Thoughts.chain(thought), & &1.id) == [first.id, second.id, thought.id]
+  end
+
+  test "publish/2 posts on its own when the Thought it follows was deleted" do
+    gone =
+      thought_fixture()
+      |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+    assert {:ok, thought} = Thoughts.publish(%{body: "Still here", follows_id: gone.id}, [])
+    assert thought.follows_id == nil
+  end
 end
