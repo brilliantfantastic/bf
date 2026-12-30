@@ -8,6 +8,14 @@ defmodule BrilliantFantastic.Thoughts.Text.LinkedInTest do
     assert LinkedIn.post(text, "https://example.com/x") == "One.\n\nTwo."
   end
 
+  test "comment/2 keeps every link, turns --- lines into paragraph breaks, and links back" do
+    assert LinkedIn.comment("See https://example.com\n---\nMore.", nil) ==
+             "See https://example.com\n\nMore."
+
+    assert LinkedIn.comment("Photos.", "https://bf.lol/thoughts/9") ==
+             "Photos.\n\nhttps://bf.lol/thoughts/9"
+  end
+
   describe "commentary/2" do
     test "escapes the characters LinkedIn reserves" do
       assert LinkedIn.commentary(~S"a|b{c}d@e[f]g(h)i<j>k#1 \ *x* _y_ ~z~", nil) ==

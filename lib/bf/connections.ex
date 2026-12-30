@@ -179,28 +179,42 @@ defmodule BrilliantFantastic.Connections do
   @doc "The LinkedIn page that starts the OAuth flow."
   @spec linkedin_authorize_url(String.t(), String.t()) :: String.t()
   def linkedin_authorize_url(redirect_uri, state),
-    do: LinkedIn.authorize_url(linkedin_config()[:client_id], redirect_uri, state)
+    do:
+      LinkedIn.authorize_url(linkedin_config()[:client_id], redirect_uri, state,
+        comments: linkedin_config()[:comments] == true
+      )
 
   @doc """
   Finishes the LinkedIn OAuth flow: trades the code for a token, looks up
-  the member, and saves the token, its expiry and the member URN.
+  the member, and saves the token, the scope it was granted, its expiry
+  and the member URN.
   """
   @spec connect_linkedin(String.t(), String.t(), DateTime.t()) ::
           {:ok, Connection.t()} | {:error, term()}
   def connect_linkedin(code, redirect_uri, now \\ DateTime.utc_now()) do
     config = linkedin_config()
 
-    with {:ok, %{"access_token" => token, "expires_in" => expires_in}} <-
+    with {:ok, %{"access_token" => token, "expires_in" => expires_in} = grant} <-
            LinkedIn.exchange_code(code, redirect_uri, config[:client_id], config[:client_secret]),
          {:ok, %{"sub" => member_id} = member} <- LinkedIn.userinfo(token) do
       save(:linkedin, %{
         account_id: "urn:li:person:" <> member_id,
         account_name: member["name"],
-        credentials: %{"access_token" => token},
+        credentials: %{"access_token" => token, "scope" => grant["scope"]},
         expires_at: now |> DateTime.add(expires_in, :second) |> DateTime.truncate(:second)
       })
     end
   end
+
+  @doc """
+  Whether the LinkedIn connection was granted the permission to comment,
+  so a follow-up can be a comment on the post it follows.
+  """
+  @spec linkedin_comments?(Connection.t() | nil) :: boolean()
+  def linkedin_comments?(%Connection{credentials: %{} = credentials}),
+    do: LinkedIn.comments?(credentials["scope"])
+
+  def linkedin_comments?(_connection), do: false
 
   @doc """
   The LinkedIn connection, if its token hasn't expired. Returns

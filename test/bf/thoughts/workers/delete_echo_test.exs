@@ -156,6 +156,40 @@ defmodule BrilliantFantastic.Thoughts.Workers.DeleteEchoTest do
       assert Repo.get!(Echo, echo.id).state == :deleted
     end
 
+    test "deletes a follow-up's comment by its post's URN and its ID" do
+      stub_linkedin(204)
+
+      echo =
+        echo_fixture(%{
+          platform: "linkedin",
+          platform_id: "urn:li:comment:(urn:li:activity:7000000000000000009,7000000000000000010)",
+          parts: [%{record: %{"object" => @urn, "message" => %{"text" => "More."}}}]
+        })
+
+      assert run(echo) == :ok
+
+      assert_received {:request, "DELETE",
+                       "/rest/socialActions/urn%3Ali%3Ashare%3A7000000000000000001/comments/7000000000000000010"}
+
+      refute_received {:request, "DELETE", "/rest/posts/" <> _urn}
+      assert Repo.get!(Echo, echo.id).state == :deleted
+    end
+
+    test "fails at once, for removal by hand, when a comment's own URN isn't known" do
+      Req.Test.stub(LinkedIn, fn _conn -> flunk("no request expected") end)
+
+      echo =
+        echo_fixture(%{
+          platform: "linkedin",
+          url: "https://www.linkedin.com/feed/update/#{@urn}/",
+          platform_id: @urn,
+          parts: [%{record: %{"object" => @urn}}]
+        })
+
+      assert {:cancel, _message} = run(echo)
+      assert %{state: :delete_failed} = Repo.get!(Echo, echo.id)
+    end
+
     test "is deleted when LinkedIn says the post is already gone" do
       stub_linkedin(404)
       echo = echo_fixture(%{platform: "linkedin", platform_id: @urn})

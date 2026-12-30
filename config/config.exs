@@ -65,6 +65,13 @@ config :bf, :bluesky,
   handle: "bf.lol",
   service: "https://bsky.social"
 
+# Whether connecting LinkedIn asks to comment (w_member_social_feed), so a
+# follow-up can be a comment on the post it follows. That permission comes
+# only with LinkedIn's Community Management API, which this app doesn't
+# have, and asking for a permission an app lacks stops the sign-in. Off,
+# follow-ups are posts of their own.
+config :bf, :linkedin, comments: false
+
 # What sends each platform's Echoes (see BrilliantFantastic.Thoughts.Publisher).
 # Dev only logs them.
 config :bf, :publishers, %{
