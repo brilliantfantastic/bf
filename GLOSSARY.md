@@ -17,7 +17,7 @@ The copy of a Thought on another platform, such as Bluesky or Instagram. The Tho
 _Avoid_: Syndication, cross-post, copy
 
 **Bluesky import**:
-Bringing in a post an admin wrote on Bluesky first as a new Thought, with its Echo already published. Nothing is sent anywhere.
+Bringing in a post an admin wrote on Bluesky first as a new Thought, with its Echo already published. Nothing is sent anywhere. The site looks for new posts every few minutes and imports them on its own; an admin can also import one by its address.
 _Avoid_: Backfill (the one-off load of earlier posts), sync
 
 **Follow-up**:

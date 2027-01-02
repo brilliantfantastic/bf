@@ -190,6 +190,38 @@ defmodule BrilliantFantastic.Thoughts.Import.BlueskyTest do
       assert_received {:tigris, "PUT", "/uploads.bf.lol/thoughts/photos/" <> _original}
     end
 
+    test "comes in with a gallery's photos and their alt text" do
+      embed = %{
+        "$type" => "app.bsky.embed.gallery#view",
+        "items" => [
+          %{
+            "$type" => "app.bsky.embed.gallery#viewImage",
+            "thumbnail" => "https://cdn.bsky.app/img/one-thumb@jpeg",
+            "fullsize" => "https://cdn.bsky.app/img/one@jpeg",
+            "alt" => "A bowl of snacks",
+            "aspectRatio" => %{"width" => 4, "height" => 3}
+          },
+          %{"$type" => "app.bsky.embed.gallery#viewSomethingNew", "fullsize" => "x"},
+          %{
+            "$type" => "app.bsky.embed.gallery#viewImage",
+            "thumbnail" => "https://cdn.bsky.app/img/two-thumb@jpeg",
+            "fullsize" => "https://cdn.bsky.app/img/two@jpeg",
+            "alt" => "",
+            "aspectRatio" => %{"width" => 4, "height" => 3}
+          }
+        ]
+      }
+
+      stub_bluesky(view(post("3abc", %{}, %{"embed" => embed})))
+
+      thought = import!("https://bsky.app/profile/bf.lol/post/3abc")
+
+      assert Enum.map(thought.images, & &1.alt) == ["A bowl of snacks", ""]
+      assert_received {:download, "/img/one@jpeg"}
+      assert_received {:download, "/img/two@jpeg"}
+      refute_received {:download, "x"}
+    end
+
     test "comes in with its link card, the card's image copied" do
       embed = %{
         "$type" => "app.bsky.embed.external#view",

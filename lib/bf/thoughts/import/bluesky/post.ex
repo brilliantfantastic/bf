@@ -12,6 +12,7 @@ defmodule BrilliantFantastic.Thoughts.Import.Bluesky.Post do
   """
 
   @link "app.bsky.richtext.facet#link"
+  @gallery_image "app.bsky.embed.gallery#viewImage"
 
   @doc "The post's text, with each link's full address put back."
   @spec text(map()) :: String.t()
@@ -89,7 +90,9 @@ defmodule BrilliantFantastic.Thoughts.Import.Bluesky.Post do
   What the post shows besides its text, as `app.bsky.embed.*#view`s give
   it, with the addresses to copy its media from:
 
-    * `:images`: photos, each `%{url: fullsize, alt: alt}`
+    * `:images`: photos, each `%{url: fullsize, alt: alt}`, from an images
+      embed or a gallery (`app.bsky.embed.gallery#view`, Bluesky's newer
+      one for more photos). A gallery item that isn't a photo is left out.
     * `:video`: `%{cid:, poster_url:, alt:}`, or nil
     * `:card`: a link card, `%{url:, title:, description:, image_url:}`, or nil
     * `:quote`: the post it quotes, or nil (see `quoted/1`)
@@ -102,7 +105,11 @@ defmodule BrilliantFantastic.Thoughts.Import.Bluesky.Post do
   end
 
   defp embed(%{"$type" => "app.bsky.embed.images#view", "images" => images}) do
-    %{images: for(image <- images, do: %{url: image["fullsize"], alt: image["alt"] || ""})}
+    %{images: Enum.map(images, &photo/1)}
+  end
+
+  defp embed(%{"$type" => "app.bsky.embed.gallery#view", "items" => items}) do
+    %{images: for(%{"$type" => @gallery_image} = item <- items, do: photo(item))}
   end
 
   defp embed(%{"$type" => "app.bsky.embed.video#view"} = video) do
@@ -130,6 +137,8 @@ defmodule BrilliantFantastic.Thoughts.Import.Bluesky.Post do
   end
 
   defp embed(_none), do: %{}
+
+  defp photo(image), do: %{url: image["fullsize"], alt: image["alt"] || ""}
 
   @doc """
   The post a quote post quotes, as `QuoteThought` attributes plus the
@@ -160,6 +169,13 @@ defmodule BrilliantFantastic.Thoughts.Import.Bluesky.Post do
 
   defp quoted_image(%{"$type" => "app.bsky.embed.images#view", "images" => [image | _]}),
     do: {image["fullsize"], image["alt"], false}
+
+  defp quoted_image(%{"$type" => "app.bsky.embed.gallery#view", "items" => items}) do
+    case Enum.find(items, &(&1["$type"] == @gallery_image)) do
+      nil -> {nil, nil, false}
+      image -> {image["fullsize"], image["alt"], false}
+    end
+  end
 
   defp quoted_image(%{"$type" => "app.bsky.embed.video#view"} = video),
     do: {video["thumbnail"], video["alt"], true}

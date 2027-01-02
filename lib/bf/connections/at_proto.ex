@@ -198,6 +198,27 @@ defmodule BrilliantFantastic.Connections.AtProto do
   end
 
   @doc """
+  An account's newest posts and their own threads, newest first, as
+  Bluesky shows them (`app.bsky.feed.getAuthorFeed` with
+  `posts_and_author_threads`): the `"feed"` of the answer. Each item has
+  a `"post"`, and a `"reason"` when it's a repost. Asks no sign-in of the
+  public AppView.
+  """
+  @spec get_author_feed(String.t(), String.t(), pos_integer()) ::
+          {:ok, [map()]} | {:error, term()}
+  def get_author_feed(service, actor, limit) do
+    case req(service)
+         |> Req.get(
+           url: "/xrpc/app.bsky.feed.getAuthorFeed",
+           params: [actor: actor, filter: "posts_and_author_threads", limit: limit]
+         ) do
+      {:ok, %Req.Response{status: 200, body: %{"feed" => feed}}} when is_list(feed) -> {:ok, feed}
+      {:ok, %Req.Response{status: status, body: body}} -> {:error, {:http, status, body}}
+      {:error, exception} -> {:error, exception}
+    end
+  end
+
+  @doc """
   A blob's bytes, such as a post's video, from the PDS that holds the
   account's records.
   """
