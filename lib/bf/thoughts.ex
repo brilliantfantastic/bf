@@ -12,7 +12,7 @@ defmodule BrilliantFantastic.Thoughts do
   import Ecto.Query
 
   alias BrilliantFantastic.Repo
-  alias BrilliantFantastic.Thoughts.{BlueskyImport, Draft, Echo, Thought}
+  alias BrilliantFantastic.Thoughts.{Draft, Echo, Import, Thought}
   alias BrilliantFantastic.Thoughts.Workers
 
   @platforms ~w(bluesky linkedin)
@@ -181,10 +181,10 @@ defmodule BrilliantFantastic.Thoughts do
   Imports a post an admin wrote on Bluesky first, given its bsky.app
   address or AT URI, as a new Thought with a `published` Bluesky Echo.
   Queues no Echo jobs. Returns an error message for an admin when the
-  post can't be imported. See `BlueskyImport`.
+  post can't be imported. See `Import.Bluesky`.
   """
   @spec import_bluesky_post(String.t()) :: {:ok, Thought.t()} | {:error, String.t()}
-  defdelegate import_bluesky_post(address), to: BlueskyImport, as: :import_post
+  defdelegate import_bluesky_post(address), to: Import.Bluesky, as: :import_post
 
   @doc """
   The Thought a follow-up to this one follows: the last in its chain, so

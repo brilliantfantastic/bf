@@ -1,8 +1,8 @@
-defmodule BrilliantFantastic.Thoughts.BlueskyImport.Post do
+defmodule BrilliantFantastic.Thoughts.Import.Bluesky.Post do
   @moduledoc """
   Reads a Bluesky post as `app.bsky.feed.getPostThread` shows it: its
   text with its links, when it was written, its address, and the media
-  a Thought needs copied. Makes no requests; `BlueskyImport` does.
+  a Thought needs copied. Makes no requests; `Import.Bluesky` does.
 
   A post's text holds links as Bluesky shows them, often shortened
   (`github.com/jwright/sp...`), with the full address in a link facet.

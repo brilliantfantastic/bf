@@ -68,9 +68,9 @@ config :bf, :at_proto_req_options,
   retry: false
 
 # Stub the images and posters a Bluesky import downloads
-# (see BrilliantFantastic.Thoughts.BlueskyImport)
+# (see BrilliantFantastic.Thoughts.Import.Bluesky)
 config :bf, :bluesky_import_req_options,
-  plug: {Req.Test, BrilliantFantastic.Thoughts.BlueskyImport},
+  plug: {Req.Test, BrilliantFantastic.Thoughts.Import.Bluesky},
   retry: false
 
 # Stub downloads from the media bucket (see BrilliantFantastic.Media)

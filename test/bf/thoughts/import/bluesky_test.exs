@@ -1,4 +1,4 @@
-defmodule BrilliantFantastic.Thoughts.BlueskyImportTest do
+defmodule BrilliantFantastic.Thoughts.Import.BlueskyTest do
   use BrilliantFantastic.DataCase, async: true
   use Oban.Testing, repo: BrilliantFantastic.Repo
 
@@ -8,7 +8,7 @@ defmodule BrilliantFantastic.Thoughts.BlueskyImportTest do
   alias BrilliantFantastic.Connections.AtProto
   alias BrilliantFantastic.Media.Tigris
   alias BrilliantFantastic.Thoughts
-  alias BrilliantFantastic.Thoughts.{BlueskyImport, Thought, Workers}
+  alias BrilliantFantastic.Thoughts.{Import, Thought, Workers}
 
   @did "did:plc:jamie"
   @thread_view "app.bsky.feed.defs#threadViewPost"
@@ -21,7 +21,7 @@ defmodule BrilliantFantastic.Thoughts.BlueskyImportTest do
       Plug.Conn.send_resp(conn, 200, "")
     end)
 
-    Req.Test.stub(BlueskyImport, fn conn ->
+    Req.Test.stub(Import.Bluesky, fn conn ->
       send(test, {:download, conn.request_path})
 
       if String.contains?(conn.request_path, "broken"),

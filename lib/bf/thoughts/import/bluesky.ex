@@ -1,4 +1,4 @@
-defmodule BrilliantFantastic.Thoughts.BlueskyImport do
+defmodule BrilliantFantastic.Thoughts.Import.Bluesky do
   @moduledoc """
   Imports a post an admin wrote on Bluesky first as a Thought, so the site
   stays the copy of record.
@@ -12,7 +12,7 @@ defmodule BrilliantFantastic.Thoughts.BlueskyImport do
   ## What comes in
 
     * **Text**: each post's text, with shortened links put back in full
-      (see `BlueskyImport.Post`).
+      (see `Post`).
     * **A thread**: an admin's own replies to the post, followed down one
       at a time (the earliest, when there are several), come in with it
       as one Thought, the posts' texts joined by `---` lines. The Echo's
@@ -50,8 +50,8 @@ defmodule BrilliantFantastic.Thoughts.BlueskyImport do
   alias BrilliantFantastic.{Connections, Media, Repo, Thoughts}
   alias BrilliantFantastic.Connections.{AtProto, Connection}
   alias BrilliantFantastic.Media.Bucket
-  alias BrilliantFantastic.Thoughts.BlueskyImport.Post
   alias BrilliantFantastic.Thoughts.{Echo, Photo, Thought}
+  alias BrilliantFantastic.Thoughts.Import.Bluesky.Post
   alias BrilliantFantastic.Thoughts.LinkPreview.CardImage
 
   import Ecto.Query

@@ -8,7 +8,7 @@ defmodule BrilliantFantastic.Thoughts.LinkPreview.CardImage do
   twice stores it once. Downloading it is `BrilliantFantastic.Thoughts.LinkPreview`'s job.
 
   A Bluesky import stores a quoted post's avatar and image the same way,
-  each in a folder of its own (see `BrilliantFantastic.Thoughts.BlueskyImport`).
+  each in a folder of its own (see `BrilliantFantastic.Thoughts.Import.Bluesky`).
   """
 
   alias BrilliantFantastic.Media
