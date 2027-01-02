@@ -9,16 +9,12 @@ defmodule BrilliantFantastic.Thoughts.Text.LinkedIn do
   `commentary/2` escapes them, and writes `#hashtags` in the form LinkedIn
   links.
 
-  A follow-up's post ends by linking back to the post it follows. Once
-  LinkedIn allows comments, it's a comment on the first post of its chain
-  instead (see `comment/2`): plain text, up to 1,250 characters, with no
-  photos or card.
+  A follow-up's post ends by linking back to the post it follows.
   """
 
   alias BrilliantFantastic.Thoughts.Text
 
   @limit 3000
-  @comment_limit 1250
   # Characters the little text format reserves; a literal one is
   # escaped with a backslash.
   @reserved ~r/[\\|{}@\[\]()<>#*_~]/u
@@ -32,20 +28,6 @@ defmodule BrilliantFantastic.Thoughts.Text.LinkedIn do
   @doc "The most characters a post holds."
   @spec limit() :: pos_integer()
   def limit, do: @limit
-
-  @doc "The most characters a comment holds."
-  @spec comment_limit() :: pos_integer()
-  def comment_limit, do: @comment_limit
-
-  @doc """
-  The text as a comment: every link kept, since a comment has no card,
-  and `---` lines turned into paragraph breaks. `link_back` is the
-  Thought's address, added when the comment leaves its photos out.
-  """
-  @spec comment(String.t(), String.t() | nil) :: String.t()
-  def comment(text, link_back) do
-    [post(text, nil), link_back] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join("\n\n")
-  end
 
   @doc """
   The text as one post: the card's link left out, and `---`

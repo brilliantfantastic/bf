@@ -29,14 +29,6 @@ defmodule BrilliantFantastic.ConnectionsFixtures do
     )
   end
 
-  @doc "A LinkedIn connection granted the permission to comment."
-  def linkedin_commenting_connection_fixture do
-    linkedin_connection_fixture(
-      DateTime.add(DateTime.utc_now(), 60, :day),
-      %{"scope" => "openid,profile,w_member_social,w_member_social_feed"}
-    )
-  end
-
   def bluesky_connection_fixture(credentials \\ %{}) do
     Repo.insert!(%Connection{
       platform: :bluesky,
@@ -54,15 +46,12 @@ defmodule BrilliantFantastic.ConnectionsFixtures do
     })
   end
 
-  def linkedin_connection_fixture(
-        expires_at \\ DateTime.add(DateTime.utc_now(), 60, :day),
-        credentials \\ %{}
-      ) do
+  def linkedin_connection_fixture(expires_at \\ DateTime.add(DateTime.utc_now(), 60, :day)) do
     Repo.insert!(%Connection{
       platform: :linkedin,
       account_id: "urn:li:person:abc123",
       account_name: "Jamie Wright",
-      credentials: Map.merge(%{"access_token" => "linkedin-token"}, credentials),
+      credentials: %{"access_token" => "linkedin-token"},
       expires_at: DateTime.truncate(expires_at, :second)
     })
   end

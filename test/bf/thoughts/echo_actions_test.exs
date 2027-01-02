@@ -121,29 +121,6 @@ defmodule BrilliantFantastic.Thoughts.EchoActionsTest do
       assert published.platform_id == nil
     end
 
-    test "for a follow-up's comment, takes only the comment's URN, never its post's" do
-      echo =
-        echo_fixture(%{
-          state: :uncertain,
-          parts: [%{record: %{"object" => "urn:li:share:7300000000000000000"}}]
-        })
-
-      comment = "urn:li:comment:(urn:li:activity:7300000000000000009,7300000000000000010)"
-
-      url =
-        "https://www.linkedin.com/feed/update/urn:li:share:7300000000000000000/?commentUrn=" <>
-          URI.encode_www_form(comment)
-
-      assert {:ok, published} = Thoughts.mark_echo_posted(echo, %{"url" => url})
-      assert published.platform_id == comment
-
-      echo = Repo.update!(Ecto.Changeset.change(published, state: :uncertain, platform_id: nil))
-      url = "https://www.linkedin.com/feed/update/urn:li:share:7300000000000000000/"
-
-      assert {:ok, published} = Thoughts.mark_echo_posted(echo, %{"url" => url})
-      assert published.platform_id == nil
-    end
-
     test "refuses an address that isn't on the platform" do
       echo = echo_fixture(%{state: :uncertain})
 

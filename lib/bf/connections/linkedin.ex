@@ -1,9 +1,7 @@
 defmodule BrilliantFantastic.Connections.LinkedIn do
   @moduledoc """
   LinkedIn's 3-legged OAuth flow, `/userinfo`, and creating and deleting
-  posts, the images they show, and comments, over Req. Commenting needs
-  `w_member_social_feed`; a connection made before it was asked for has
-  to be made again.
+  posts and the images they show, over Req.
 
   Self-serve apps get no refresh token: an access token lasts 60 days, then
   an admin signs in again.
@@ -18,40 +16,25 @@ defmodule BrilliantFantastic.Connections.LinkedIn do
   @token_url "https://www.linkedin.com/oauth/v2/accessToken"
   @userinfo_url "https://api.linkedin.com/v2/userinfo"
   @scope "openid profile w_member_social"
-  # Commenting needs this too, which only comes with LinkedIn's Community
-  # Management API.
-  @comment_scope "w_member_social_feed"
   @rest_url "https://api.linkedin.com/rest"
   @version "202611"
   # A post that takes longer than this may or may not have been made.
   @post_timeout 60_000
 
-  @doc """
-  The LinkedIn page that asks an admin to allow the app. With
-  `comments: true` it asks to comment too.
-  """
-  @spec authorize_url(String.t(), String.t(), String.t(), keyword()) :: String.t()
-  def authorize_url(client_id, redirect_uri, state, opts \\ []) do
-    scope = if opts[:comments], do: @scope <> " " <> @comment_scope, else: @scope
-
+  @doc "The LinkedIn page that asks an admin to allow the app."
+  @spec authorize_url(String.t(), String.t(), String.t()) :: String.t()
+  def authorize_url(client_id, redirect_uri, state) do
     query =
       URI.encode_query(
         response_type: "code",
         client_id: client_id,
         redirect_uri: redirect_uri,
         state: state,
-        scope: scope
+        scope: @scope
       )
 
     @authorize_url <> "?" <> query
   end
-
-  @doc "Whether the scope a token was granted lets it comment."
-  @spec comments?(String.t() | nil) :: boolean()
-  def comments?(scope) when is_binary(scope),
-    do: @comment_scope in String.split(scope, [" ", ","], trim: true)
-
-  def comments?(_scope), do: false
 
   @doc """
   Trades the code from the callback for an access token. Returns
@@ -129,7 +112,7 @@ defmodule BrilliantFantastic.Connections.LinkedIn do
     |> handle_delete()
   end
 
-  # A post or comment that's already gone answers 404 or 410.
+  # A post that's already gone answers 404 or 410.
   defp handle_delete({:ok, %Req.Response{status: status}}) when status in [200, 204, 404, 410],
     do: :ok
 
@@ -140,40 +123,6 @@ defmodule BrilliantFantastic.Connections.LinkedIn do
        do: {:error, {:refused, status, body}}
 
   defp handle_delete(other), do: handle_other(other)
-
-  @doc """
-  Comments on a post. `post_urn` is the post's share or ugcPost URN, and
-  `comment` the body LinkedIn's Comments API takes. Returns the comment's
-  URN and the response.
-
-  It's sent like `create_post/2`, with the same errors.
-  """
-  @spec create_comment(String.t(), String.t(), map()) ::
-          {:ok, String.t(), map()} | {:error, term()}
-  def create_comment(access_token, post_urn, comment) do
-    rest_req(access_token)
-    |> Req.post(
-      url: comments_path(post_urn),
-      json: comment,
-      retry: false,
-      receive_timeout: @post_timeout
-    )
-    |> handle_comment(post_urn)
-  end
-
-  @doc """
-  Deletes a comment by its post's URN and its own ID. Errors as
-  `delete_post/2`'s.
-  """
-  @spec delete_comment(String.t(), String.t(), String.t()) :: :ok | {:error, term()}
-  def delete_comment(access_token, post_urn, comment_id) do
-    rest_req(access_token)
-    |> Req.delete(url: comments_path(post_urn) <> "/" <> comment_id)
-    |> handle_delete()
-  end
-
-  defp comments_path(post_urn),
-    do: "/socialActions/" <> URI.encode_www_form(post_urn) <> "/comments"
 
   @doc """
   Starts uploading an image for `owner` (a person URN). Returns the URL to
@@ -218,27 +167,6 @@ defmodule BrilliantFantastic.Connections.LinkedIn do
       other -> handle_other(other)
     end
   end
-
-  # LinkedIn names a new comment in its body, as `commentUrn`, and gives
-  # its bare ID in the header.
-  defp handle_comment({:ok, %Req.Response{status: 201} = response}, post_urn) do
-    body = if is_map(response.body), do: response.body, else: %{}
-    id = body["id"] || List.first(Req.Response.get_header(response, "x-restli-id"))
-
-    case {body["commentUrn"], id} do
-      {urn, _id} when is_binary(urn) ->
-        {:ok, urn, %{"status" => 201, "commentUrn" => urn}}
-
-      {nil, id} when is_binary(id) ->
-        urn = "urn:li:comment:(#{post_urn},#{id})"
-        {:ok, urn, %{"status" => 201, "x-restli-id" => id}}
-
-      _neither ->
-        {:error, {:unclear, "LinkedIn said it commented, but didn't name the comment"}}
-    end
-  end
-
-  defp handle_comment(other, _post_urn), do: handle_post(other)
 
   defp handle_post({:ok, %Req.Response{status: 201} = response}) do
     case Req.Response.get_header(response, "x-restli-id") do
