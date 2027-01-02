@@ -126,15 +126,16 @@ defmodule BrilliantFantastic.Thoughts.Workers.Import.Bluesky do
   defp on_site(uris) do
     uris = Enum.filter(uris, &is_binary/1)
 
-    from(e in Echo,
-      where: e.platform == "bluesky",
-      where:
-        e.platform_id in ^uris or
-          fragment(
-            "EXISTS (SELECT 1 FROM jsonb_array_elements(?) AS p WHERE p->>'uri' = ANY(?))",
-            e.parts,
-            ^uris
-          )
+    Echo
+    |> where([e], e.platform == "bluesky")
+    |> where(
+      [e],
+      e.platform_id in ^uris or
+        fragment(
+          "EXISTS (SELECT 1 FROM jsonb_array_elements(?) AS p WHERE p->>'uri' = ANY(?))",
+          e.parts,
+          ^uris
+        )
     )
     |> Repo.all()
     |> Enum.flat_map(fn echo -> [echo.platform_id | Enum.map(echo.parts, & &1.uri)] end)
