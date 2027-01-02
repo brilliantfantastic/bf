@@ -54,7 +54,7 @@ defmodule BrilliantFantastic.Thoughts.BlueskyImport do
   alias BrilliantFantastic.Thoughts.{Echo, Photo, Thought}
   alias BrilliantFantastic.Thoughts.LinkPreview.CardImage
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query
 
   @collection "app.bsky.feed.post"
   @thread_view "app.bsky.feed.defs#threadViewPost"
@@ -201,17 +201,14 @@ defmodule BrilliantFantastic.Thoughts.BlueskyImport do
   # The Thought whose Bluesky Echo has the post, as its first post or any
   # part. An Echo deleted from Bluesky doesn't count.
   defp echoed(uri) do
-    Repo.one(
-      from e in Echo,
-        join: t in assoc(e, :thought),
-        where: e.platform == "bluesky" and e.state != :deleted,
-        where:
-          e.platform_id == ^uri or
-            fragment("? @> ?", e.parts, ^[%{uri: uri}]),
-        order_by: [desc: t.number],
-        limit: 1,
-        select: t
-    )
+    Echo
+    |> join(:inner, [e], t in assoc(e, :thought))
+    |> where([e], e.platform == "bluesky" and e.state != :deleted)
+    |> where([e], e.platform_id == ^uri or fragment("? @> ?", e.parts, ^[%{uri: uri}]))
+    |> order_by([_e, t], desc: t.number)
+    |> limit(1)
+    |> select([_e, t], t)
+    |> Repo.one()
   end
 
   ## Reading the post
