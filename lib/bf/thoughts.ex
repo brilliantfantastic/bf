@@ -5,13 +5,14 @@ defmodule BrilliantFantastic.Thoughts do
   They're stored in Postgres. The pages are only routed where
   `config :bf, :thoughts_enabled` is true. The reading functions are for
   the public pages, so they leave out deleted Thoughts and Echoes that
-  aren't published. `publish/2` is how the composer saves a new one, and
-  `delete_thought/1` how an admin takes one down.
+  aren't published. `publish/2` is how the composer saves a new one,
+  `import_post/2` how a post an admin wrote on Bluesky first
+  comes in, and `delete_thought/1` how an admin takes one down.
   """
   import Ecto.Query
 
   alias BrilliantFantastic.Repo
-  alias BrilliantFantastic.Thoughts.{Draft, Echo, Thought}
+  alias BrilliantFantastic.Thoughts.{Draft, Echo, Import, Thought}
   alias BrilliantFantastic.Thoughts.Workers
 
   @platforms ~w(bluesky linkedin)
@@ -175,6 +176,17 @@ defmodule BrilliantFantastic.Thoughts do
       end
     end)
   end
+
+  @doc """
+  Imports a post an admin wrote on a platform first as a new Thought,
+  with a `published` Echo for that platform. Queues no Echo jobs.
+  Returns an error message for an admin when the post can't be imported.
+
+  `:bluesky` takes the post's bsky.app address or AT URI. See
+  `Import.Bluesky`.
+  """
+  @spec import_post(:bluesky, String.t()) :: {:ok, Thought.t()} | {:error, String.t()}
+  def import_post(:bluesky, address), do: Import.Bluesky.import_post(address)
 
   @doc """
   The Thought a follow-up to this one follows: the last in its chain, so

@@ -16,6 +16,10 @@ _Avoid_: Unpublished Thought (a Thought is always published)
 The copy of a Thought on another platform, such as Bluesky or Instagram. The Thought is always the original.
 _Avoid_: Syndication, cross-post, copy
 
+**Bluesky import**:
+Bringing in a post an admin wrote on Bluesky first as a new Thought, with its Echo already published. Nothing is sent anywhere.
+_Avoid_: Backfill (the one-off load of earlier posts), sync
+
 **Follow-up**:
 A Thought that continues an earlier Thought, forming a chain.
 _Avoid_: Reply, thread (a thread is how a platform shows a chain)
