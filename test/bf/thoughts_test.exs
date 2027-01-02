@@ -27,6 +27,28 @@ defmodule BrilliantFantastic.ThoughtsTest do
     end
   end
 
+  test "admin_chains/1 groups each chain whole, and a deleted Thought stands alone",
+       %{stream: %{chain: [first, second, third]}} do
+    second
+    |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(:second))
+    |> BrilliantFantastic.Repo.update!()
+
+    chains = Thoughts.admin_chains(Thoughts.list_with_echoes())
+    by_id = Map.new(chains, &{&1.id, Enum.map(&1.thoughts, fn t -> t.id end)})
+
+    assert by_id[first.id] == [first.id]
+    assert by_id[second.id] == [second.id]
+    assert by_id[third.id] == [third.id]
+    assert Enum.all?(chains, fn chain -> Enum.all?(chain.thoughts, &is_list(&1.echoes)) end)
+  end
+
+  test "admin_chains/1 brings in a chain's older Thoughts with its newest",
+       %{stream: %{chain: [first, second, third]}} do
+    assert [%{id: id, thoughts: thoughts}] = Thoughts.admin_chains([third])
+    assert id == first.id
+    assert Enum.map(thoughts, & &1.id) == [first.id, second.id, third.id]
+  end
+
   test "chains/1 holds every Thought once, newest chain first" do
     thoughts = Thoughts.list()
     chains = Thoughts.chains(thoughts)

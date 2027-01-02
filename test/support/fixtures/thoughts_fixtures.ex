@@ -11,7 +11,12 @@ defmodule BrilliantFantastic.ThoughtsFixtures do
   def thought_fixture(attrs \\ %{}) do
     {follows, attrs} = Map.pop(attrs, :follows)
     {echoes, attrs} = Map.pop(attrs, :echoes, [])
-    number = Map.get_lazy(attrs, :number, fn -> System.unique_integer([:positive]) end)
+    # Increasing, so a later Thought is newer, and clear of the numbers
+    # stream_fixture/0 gives its Thoughts.
+    number =
+      Map.get_lazy(attrs, :number, fn ->
+        1_000 + System.unique_integer([:positive, :monotonic])
+      end)
 
     attrs =
       Map.merge(

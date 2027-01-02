@@ -31,8 +31,9 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   drafts wait to be opened again. Publishing deletes the draft.
 
   Opened with `?follows=<number>`, it writes a follow-up to that Thought,
-  or to the last in its chain. On Bluesky the follow-up replies to the
-  Thought it follows, and on LinkedIn it's a comment on the chain's first
+  or to the last in its chain, and shows the whole chain, newest first.
+  On Bluesky the follow-up replies to the Thought it follows, and on
+  LinkedIn it's a comment on the chain's first
   post, when that one is on the platform and the connection may comment;
   until LinkedIn allows that, it's a post of its own that links back.
 
@@ -41,7 +42,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   """
   use BrilliantFantasticWeb, :live_view
 
-  import BrilliantFantasticWeb.ThoughtComponents, only: [logbook_show: 1]
+  import BrilliantFantasticWeb.ThoughtComponents, only: [logbook_show: 1, thought_parts: 1]
   import BrilliantFantasticWeb.EchoPreviews
 
   require Logger
@@ -183,6 +184,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   # the chain's first post.
   defp put_follows(socket, follows) do
     followed = follows && %Thought{follows_id: follows.id}
+    chain = if follows, do: Thoughts.chain(follows), else: []
     bluesky_reply? = followed != nil and Thoughts.followed_echo(followed, "bluesky") != nil
     on_linkedin = followed && Thoughts.followed_echo(followed, "linkedin")
 
@@ -197,7 +199,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
       bluesky_reply?: bluesky_reply?,
       linkedin_comment?: linkedin_comment?,
       linkedin_follows_url: if(on_linkedin && not linkedin_comment?, do: on_linkedin.url),
-      linkedin_root: if(linkedin_comment?, do: follows |> Thoughts.chain() |> hd())
+      follows_chain: chain,
+      linkedin_root: if(linkedin_comment?, do: hd(chain))
     )
   end
 
@@ -578,7 +581,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
 
         <div id="composer-ticket" class="composer-ticket">
           <section id="thought-sheet" class="composer-sheet space-y-4">
-            <.following :if={@follows} thought={@follows} />
+            <.following :if={@follows} thought={@follows} chain={@follows_chain} />
             <.form for={@form} id="thought-form" phx-change="change" phx-submit="review">
               <label for="thought-body" class="sr-only">Thought</label>
               <textarea
@@ -1049,29 +1052,44 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerLive do
   defp card_post(thread, card), do: Text.Bluesky.card_index(thread, card.url) + 1
 
   attr :thought, Thought, required: true
+  attr :chain, :list, required: true, doc: "the chain it follows, oldest first"
 
-  # The Thought this one follows up on, which the admin can let go of.
+  # The chain this one follows up on, newest first, so the Thought it
+  # replies to is on top, each in full. The admin can let go of it.
   defp following(assigns) do
     ~H"""
-    <div
-      id="following"
-      class="flex items-start gap-3 rounded-box border border-base-300 bg-base-200/50 p-3 text-sm"
-    >
-      <.icon name="hero-arrow-turn-down-right" class="mt-0.5 size-4 shrink-0 text-primary" />
-      <div class="min-w-0 flex-1">
-        <p class="font-semibold">Following up on #{@thought.number}</p>
-        <p class="line-clamp-2 whitespace-pre-line text-base-content/70">{@thought.body}</p>
+    <div id="following" class="rounded-box border border-base-300 bg-base-200/50 text-sm">
+      <div class="flex items-center gap-2 border-b border-base-300 px-3 py-2">
+        <.icon name="hero-arrow-turn-down-right" class="size-4 shrink-0 text-primary" />
+        <p class="min-w-0 flex-1 font-semibold">Following up on #{@thought.number}</p>
+        <button
+          id="clear-follows"
+          type="button"
+          phx-click="clear_follows"
+          class="btn btn-ghost btn-xs btn-circle shrink-0 transition hover:bg-base-300"
+          aria-label="Don't follow up; make it a new Thought"
+          title="Make it a new Thought"
+        >
+          <.icon name="hero-x-mark" class="size-4" />
+        </button>
       </div>
-      <button
-        id="clear-follows"
-        type="button"
-        phx-click="clear_follows"
-        class="btn btn-ghost btn-xs btn-circle shrink-0 transition hover:bg-base-300"
-        aria-label="Don't follow up; make it a new Thought"
-        title="Make it a new Thought"
-      >
-        <.icon name="hero-x-mark" class="size-4" />
-      </button>
+      <ol id="following-chain" class="composer-chain max-h-96 overflow-y-auto px-3 py-3">
+        <li
+          :for={t <- Enum.reverse(@chain)}
+          id={"following-#{t.number}"}
+          class={["composer-chain-item", t.id != @thought.id && "opacity-70"]}
+        >
+          <p class="text-xs text-base-content/60">
+            <span class="font-mono">#{t.number}</span>
+            · {Calendar.strftime(t.published_at, "%b %-d, %Y")}
+            <span :if={t.id == @thought.id} class="font-semibold text-primary">· Replying to</span>
+            <span :if={t.images != []}>
+              · <.icon name="hero-photo" class="size-3" /> {length(t.images)}
+            </span>
+          </p>
+          <p class="mt-0.5 whitespace-pre-line"><.thought_parts text={t.body} /></p>
+        </li>
+      </ol>
     </div>
     """
   end
