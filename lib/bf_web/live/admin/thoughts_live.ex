@@ -20,7 +20,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   removed by hand.
 
   **Import from Bluesky** brings in a post an admin wrote on Bluesky first,
-  from its address, as a new Thought (see `Thoughts.import_bluesky_post/1`).
+  from its address, as a new Thought (see `Thoughts.import_post/2`).
   It sends nothing anywhere.
   """
   use BrilliantFantasticWeb, :live_view
@@ -74,7 +74,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   end
 
   def handle_event("import_bluesky", %{"import" => %{"url" => url} = params}, socket) do
-    case Thoughts.import_bluesky_post(url) do
+    case Thoughts.import_post(:bluesky, url) do
       {:ok, thought} ->
         {:noreply,
          socket

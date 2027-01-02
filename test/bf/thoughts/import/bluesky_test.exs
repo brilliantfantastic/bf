@@ -92,7 +92,7 @@ defmodule BrilliantFantastic.Thoughts.Import.BlueskyTest do
   end
 
   defp import!(address) do
-    assert {:ok, %Thought{} = thought} = Thoughts.import_bluesky_post(address)
+    assert {:ok, %Thought{} = thought} = Thoughts.import_post(:bluesky, address)
     thought |> Repo.reload!() |> Repo.preload(:echoes)
   end
 
@@ -278,7 +278,7 @@ defmodule BrilliantFantastic.Thoughts.Import.BlueskyTest do
       stub_bluesky(view(post("3abc", %{}, %{"embed" => embed})))
 
       assert {:error, message} =
-               Thoughts.import_bluesky_post("https://bsky.app/profile/bf.lol/post/3abc")
+               Thoughts.import_post(:bluesky, "https://bsky.app/profile/bf.lol/post/3abc")
 
       assert message =~ "photo 2 of 2"
       assert Repo.aggregate(Thought, :count) == 0
@@ -327,7 +327,7 @@ defmodule BrilliantFantastic.Thoughts.Import.BlueskyTest do
       reply = %{"parent" => %{"uri" => uri("3aaa")}, "root" => %{"uri" => uri("3aaa")}}
       stub_bluesky(view(post("3bbb", %{"reply" => reply})))
 
-      assert {:error, message} = Thoughts.import_bluesky_post(uri("3bbb"))
+      assert {:error, message} = Thoughts.import_post(:bluesky, uri("3bbb"))
       assert message =~ "first post"
     end
   end
@@ -372,7 +372,7 @@ defmodule BrilliantFantastic.Thoughts.Import.BlueskyTest do
 
       stub_bluesky(view(post("3new", %{"reply" => reply})))
 
-      assert {:error, message} = Thoughts.import_bluesky_post(uri("3new"))
+      assert {:error, message} = Thoughts.import_post(:bluesky, uri("3new"))
       assert message =~ "someone else's post"
       assert Repo.aggregate(Thought, :count) == 0
     end
@@ -387,12 +387,12 @@ defmodule BrilliantFantastic.Thoughts.Import.BlueskyTest do
 
     test "another account's post, by handle or DID" do
       assert {:error, message} =
-               Thoughts.import_bluesky_post("https://bsky.app/profile/friend.example/post/3abc")
+               Thoughts.import_post(:bluesky, "https://bsky.app/profile/friend.example/post/3abc")
 
       assert message =~ "another account"
 
       assert {:error, ^message} =
-               Thoughts.import_bluesky_post(uri("3abc", "did:plc:friend"))
+               Thoughts.import_post(:bluesky, uri("3abc", "did:plc:friend"))
 
       refute_received {:thread, _host, _uri}
     end
@@ -410,7 +410,7 @@ defmodule BrilliantFantastic.Thoughts.Import.BlueskyTest do
           ]
         })
 
-      assert {:error, message} = Thoughts.import_bluesky_post(uri("3abc"))
+      assert {:error, message} = Thoughts.import_post(:bluesky, uri("3abc"))
       assert message == "Already on the site as Thought ##{first.number}."
 
       part =
@@ -426,14 +426,14 @@ defmodule BrilliantFantastic.Thoughts.Import.BlueskyTest do
           ]
         })
 
-      assert {:error, message} = Thoughts.import_bluesky_post(uri("3two"))
+      assert {:error, message} = Thoughts.import_post(:bluesky, uri("3two"))
       assert message == "Already on the site as Thought ##{part.number}."
     end
 
     test "a post Bluesky can't find" do
       stub_bluesky(:not_found)
 
-      assert {:error, message} = Thoughts.import_bluesky_post(uri("3gone"))
+      assert {:error, message} = Thoughts.import_post(:bluesky, uri("3gone"))
       assert message =~ "Couldn't find that post"
     end
 
@@ -443,7 +443,7 @@ defmodule BrilliantFantastic.Thoughts.Import.BlueskyTest do
             "https://example.com/profile/bf.lol/post/3abc",
             "https://bsky.app/profile/bf.lol"
           ] do
-        assert {:error, message} = Thoughts.import_bluesky_post(address)
+        assert {:error, message} = Thoughts.import_post(:bluesky, address)
         assert message =~ "isn't a Bluesky post's address"
       end
     end
