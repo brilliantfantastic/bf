@@ -9,7 +9,7 @@ defmodule BrilliantFantastic.Thoughts.Import.Bluesky do
   media bucket, and saves the Thought with a `published` Bluesky Echo in
   one transaction. It queues no Echo jobs: nothing is posted anywhere.
 
-  An admin imports a post by its address, and `Workers.ImportBlueskyPosts`
+  An admin imports a post by its address, and `Workers.Import.Bluesky`
   imports new ones on its own every few minutes.
 
   ## What comes in

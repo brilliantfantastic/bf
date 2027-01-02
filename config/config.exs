@@ -59,7 +59,7 @@ config :bf, Oban,
     {Oban.Plugins.Cron,
      crontab: [
        {"0 14 * * *", BrilliantFantastic.Thoughts.Workers.ConnectionCheck},
-       {"*/5 * * * *", BrilliantFantastic.Thoughts.Workers.ImportBlueskyPosts}
+       {"*/5 * * * *", BrilliantFantastic.Thoughts.Workers.Import.Bluesky}
      ]}
   ]
 

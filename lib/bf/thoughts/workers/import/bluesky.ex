@@ -1,4 +1,4 @@
-defmodule BrilliantFantastic.Thoughts.Workers.ImportBlueskyPosts do
+defmodule BrilliantFantastic.Thoughts.Workers.Import.Bluesky do
   @moduledoc """
   Every 5 minutes (see the cron in `config :bf, Oban`), imports the posts
   an admin wrote on Bluesky first, so they come in as Thoughts without

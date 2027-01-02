@@ -1,4 +1,4 @@
-defmodule BrilliantFantastic.Thoughts.Workers.ImportBlueskyPostsTest do
+defmodule BrilliantFantastic.Thoughts.Workers.Import.BlueskyTest do
   use BrilliantFantastic.DataCase, async: true
   use Oban.Testing, repo: BrilliantFantastic.Repo
 
@@ -28,7 +28,7 @@ defmodule BrilliantFantastic.Thoughts.Workers.ImportBlueskyPostsTest do
 
   defp jpeg, do: Image.new!(40, 30, color: :green) |> Image.write!(:memory, suffix: ".jpg")
 
-  defp run, do: perform_job(Workers.ImportBlueskyPosts, %{})
+  defp run, do: perform_job(Workers.Import.Bluesky, %{})
 
   defp uri(key, did \\ @did), do: "at://#{did}/app.bsky.feed.post/#{key}"
 
@@ -270,6 +270,6 @@ defmodule BrilliantFantastic.Thoughts.Workers.ImportBlueskyPostsTest do
         _plugin -> nil
       end)
 
-    assert {"*/5 * * * *", Workers.ImportBlueskyPosts} in crontab
+    assert {"*/5 * * * *", Workers.Import.Bluesky} in crontab
   end
 end
