@@ -9,6 +9,9 @@ defmodule BrilliantFantastic.Thoughts.Import.Bluesky do
   media bucket, and saves the Thought with a `published` Bluesky Echo in
   one transaction. It queues no Echo jobs: nothing is posted anywhere.
 
+  An admin imports a post by its address, and `Workers.ImportBlueskyPosts`
+  imports new ones on its own every few minutes.
+
   ## What comes in
 
     * **Text**: each post's text, with shortened links put back in full
@@ -24,8 +27,9 @@ defmodule BrilliantFantastic.Thoughts.Import.Bluesky do
       Like one written on the site, it follows the last Thought in that
       chain (see `Thoughts.to_follow/1`), or stands alone when that
       Thought was deleted.
-    * **Media**: photos, a video and its poster, a link card's image, and
-      a quoted post's avatar and image are copied. Photos go through
+    * **Media**: photos (from an images embed or a gallery), a video and
+      its poster, a link card's image, and a quoted post's avatar and
+      image are copied. Photos go through
       `Photo.store/1`, which keeps the original too; a video and its
       poster get a new UUID key; images are keyed by their contents
       (`LinkPreview.CardImage`). A thread's photos are all kept; its

@@ -52,12 +52,15 @@ config :bf,
 config :bf, Oban,
   repo: BrilliantFantastic.Repo,
   notifier: Oban.Notifiers.PG,
-  queues: [echoes: 1, media: 1],
+  queues: [echoes: 1, media: 1, imports: 1],
   plugins: [
     Oban.Plugins.Pruner,
     {Oban.Plugins.Lifeline, rescue_after: :timer.minutes(10)},
     {Oban.Plugins.Cron,
-     crontab: [{"0 14 * * *", BrilliantFantastic.Thoughts.Workers.ConnectionCheck}]}
+     crontab: [
+       {"0 14 * * *", BrilliantFantastic.Thoughts.Workers.ConnectionCheck},
+       {"*/5 * * * *", BrilliantFantastic.Thoughts.Workers.ImportBlueskyPosts}
+     ]}
   ]
 
 # The Bluesky account Echoes go to. The app password, and the LinkedIn
