@@ -61,10 +61,12 @@ config :bf, Oban,
   ]
 
 # The Bluesky account Echoes go to. The app password, and the LinkedIn
-# client ID and secret, are secrets: see config/runtime.exs.
+# client ID and secret, are secrets: see config/runtime.exs. `appview` is
+# Bluesky's public API, which reads posts to import without signing in.
 config :bf, :bluesky,
   handle: "bf.lol",
-  service: "https://bsky.social"
+  service: "https://bsky.social",
+  appview: "https://public.api.bsky.app"
 
 # What sends each platform's Echoes (see BrilliantFantastic.Thoughts.Publisher).
 # Dev only logs them.

@@ -18,6 +18,10 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
   platform while the Thought stays. A deleted Thought stays listed, marked deleted, until all its
   Echoes are, so one that couldn't be deleted can be tried again or
   removed by hand.
+
+  **Import from Bluesky** brings in a post an admin wrote on Bluesky first,
+  from its address, as a new Thought (see `Thoughts.import_bluesky_post/1`).
+  It sends nothing anywhere.
   """
   use BrilliantFantasticWeb, :live_view
 
@@ -34,7 +38,7 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
 
     socket =
       socket
-      |> assign(page_title: "admin · thoughts", posting: nil)
+      |> assign(page_title: "admin · thoughts", posting: nil, import_form: nil)
       |> assign(newest: nil, oldest: nil, more?: false, chained: %{})
       |> stream_configure(:chains, dom_id: &"chains-#{&1.id}")
       |> stream(:chains, [])
@@ -58,6 +62,28 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
       draft ->
         :ok = Thoughts.discard_draft(draft)
         {:noreply, socket |> put_flash(:info, "Draft discarded.") |> load_drafts()}
+    end
+  end
+
+  def handle_event("start_import", _params, socket) do
+    {:noreply, assign(socket, :import_form, import_form(%{"url" => ""}))}
+  end
+
+  def handle_event("cancel_import", _params, socket) do
+    {:noreply, assign(socket, :import_form, nil)}
+  end
+
+  def handle_event("import_bluesky", %{"import" => %{"url" => url} = params}, socket) do
+    case Thoughts.import_bluesky_post(url) do
+      {:ok, thought} ->
+        {:noreply,
+         socket
+         |> assign(:import_form, nil)
+         |> put_flash(:info, "Imported as Thought ##{thought.number}.")
+         |> refresh_thought(thought.id)}
+
+      {:error, message} ->
+        {:noreply, assign(socket, :import_form, import_form(params, url: {message, []}))}
     end
   end
 
@@ -248,6 +274,8 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
 
   defp ids(chain), do: Enum.map(chain.thoughts, & &1.id)
 
+  defp import_form(params, errors \\ []), do: to_form(params, as: :import, errors: errors)
+
   defp refresh_posting(socket, nil), do: socket
   defp refresh_posting(socket, %{echo: echo}), do: refresh_thought(socket, echo.thought_id)
 
@@ -267,11 +295,61 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtsLive do
         Thoughts
         <:subtitle>Write one, review it, and send it out.</:subtitle>
         <:actions>
+          <button
+            :if={!@import_form}
+            id="import-bluesky"
+            type="button"
+            phx-click="start_import"
+            class="btn btn-ghost"
+          >
+            <.icon name="hero-arrow-down-tray" class="size-4" /> Import from Bluesky
+          </button>
           <.link id="new-thought" navigate={~p"/admin/thoughts/new"} class="btn btn-primary">
             <.icon name="hero-pencil-square" class="size-4" /> New Thought
           </.link>
         </:actions>
       </.header>
+
+      <.form
+        :if={@import_form}
+        for={@import_form}
+        id="import-bluesky-form"
+        phx-submit="import_bluesky"
+        class="mb-8 rounded-box border border-base-300 bg-base-200/40 p-4"
+      >
+        <p class="mb-2 text-sm text-base-content/70">
+          Paste the address of a post you wrote on Bluesky. It comes in as a Thought, with its
+          photos, and isn't sent anywhere.
+        </p>
+        <div class="flex flex-wrap items-start gap-2">
+          <div class="min-w-64 flex-1">
+            <.input
+              field={@import_form[:url]}
+              type="url"
+              placeholder="https://bsky.app/profile/…/post/…"
+              autocomplete="off"
+              required
+              phx-mounted={JS.focus()}
+            />
+          </div>
+          <button
+            id="import-bluesky-submit"
+            type="submit"
+            class="btn btn-primary"
+            phx-disable-with="Importing…"
+          >
+            Import
+          </button>
+          <button
+            id="import-bluesky-cancel"
+            type="button"
+            phx-click="cancel_import"
+            class="btn btn-ghost"
+          >
+            Cancel
+          </button>
+        </div>
+      </.form>
 
       <section :if={@drafts_count > 0} id="drafts-section" class="mb-8 space-y-2">
         <h2 class="text-sm font-semibold text-base-content/70">

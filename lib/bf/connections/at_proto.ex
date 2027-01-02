@@ -176,6 +176,45 @@ defmodule BrilliantFantastic.Connections.AtProto do
     end
   end
 
+  @doc """
+  A post and the replies under it, `depth` levels down, as Bluesky shows
+  them (`app.bsky.feed.getPostThread`): the `"thread"` of the answer. Asks
+  no sign-in of the public AppView. `{:error, :not_found}` when there's
+  no such post.
+  """
+  @spec get_post_thread(String.t(), String.t(), pos_integer()) ::
+          {:ok, map()} | {:error, :not_found | term()}
+  def get_post_thread(service, uri, depth) do
+    case req(service)
+         |> Req.get(
+           url: "/xrpc/app.bsky.feed.getPostThread",
+           params: [uri: uri, depth: depth, parentHeight: 0]
+         ) do
+      {:ok, %Req.Response{status: 200, body: %{"thread" => thread}}} -> {:ok, thread}
+      {:ok, %Req.Response{status: 400, body: %{"error" => "NotFound"}}} -> {:error, :not_found}
+      {:ok, %Req.Response{status: status, body: body}} -> {:error, {:http, status, body}}
+      {:error, exception} -> {:error, exception}
+    end
+  end
+
+  @doc """
+  A blob's bytes, such as a post's video, from the PDS that holds the
+  account's records.
+  """
+  @spec get_blob(String.t(), String.t(), String.t()) :: {:ok, binary()} | {:error, term()}
+  def get_blob(service, did, cid) do
+    case req(service)
+         |> Req.get(
+           url: "/xrpc/com.atproto.sync.getBlob",
+           params: [did: did, cid: cid],
+           decode_body: false
+         ) do
+      {:ok, %Req.Response{status: 200, body: bytes}} -> {:ok, bytes}
+      {:ok, %Req.Response{status: status, body: body}} -> {:error, {:http, status, body}}
+      {:error, exception} -> {:error, exception}
+    end
+  end
+
   @doc "The DID a handle belongs to, or `{:error, :not_found}`."
   @spec resolve_handle(String.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
   def resolve_handle(service, handle) do
