@@ -182,14 +182,12 @@ defmodule BrilliantFantastic.ConnectionsTest do
 
       assert connection.account_id == "urn:li:person:abc123"
       assert connection.account_name == "Jamie Wright"
-      assert connection.credentials["scope"] == "openid,profile,w_member_social"
       assert connection.display_name == "Jamie Wright"
       assert connection.avatar_url == "https://media.licdn.com/dms/image/abc"
       assert connection.expires_at == ~U[2027-02-21 12:00:00Z]
 
       assert Connections.get_connection(:linkedin).credentials == %{
-               "access_token" => "linkedin-token",
-               "scope" => "openid,profile,w_member_social"
+               "access_token" => "linkedin-token"
              }
     end
 
@@ -221,25 +219,6 @@ defmodule BrilliantFantastic.ConnectionsTest do
                "state" => "state-1",
                "scope" => "openid profile w_member_social"
              } = URI.decode_query(query)
-    end
-
-    test "asks to comment too when comments are on" do
-      url = LinkedIn.authorize_url("id", "http://localhost/callback", "s", comments: true)
-      %URI{query: query} = URI.parse(url)
-
-      assert URI.decode_query(query)["scope"] ==
-               "openid profile w_member_social w_member_social_feed"
-    end
-  end
-
-  describe "linkedin_comments?/1" do
-    test "only when the token was granted w_member_social_feed" do
-      refute Connections.linkedin_comments?(linkedin_connection_fixture())
-      refute Connections.linkedin_comments?(nil)
-
-      assert Connections.linkedin_comments?(%BrilliantFantastic.Connections.Connection{
-               credentials: %{"scope" => "openid,profile,w_member_social,w_member_social_feed"}
-             })
     end
   end
 

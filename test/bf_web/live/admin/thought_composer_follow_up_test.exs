@@ -102,15 +102,12 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerFollowUpTest do
     })
   end
 
-  test "on LinkedIn, until comments are allowed, a follow-up is a post that links back",
-       %{conn: conn} do
+  test "on LinkedIn, a follow-up is a post that links back", %{conn: conn} do
     linkedin_connection_fixture()
     earlier = on_linkedin()
 
     {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new?follows=#{earlier.number}")
     lv |> form("#thought-form", thought: %{body: "More."}) |> render_change()
-    refute has_element?(lv, "#platform-linkedin", "A comment")
-
     lv |> form("#thought-form") |> render_submit()
     assert has_element?(lv, "#review-linkedin-follow-note", "##{earlier.number}")
 
@@ -119,37 +116,5 @@ defmodule BrilliantFantasticWeb.Admin.ThoughtComposerFollowUpTest do
              "#review-linkedin",
              "Following up on: https://www.linkedin.com/feed/update/"
            )
-
-    refute has_element?(lv, "#review-linkedin-comment-note")
-  end
-
-  test "on LinkedIn, a follow-up is a comment, held to a comment's length", %{conn: conn} do
-    linkedin_commenting_connection_fixture()
-
-    earlier =
-      thought_fixture(%{
-        echoes: [
-          %{
-            platform: "linkedin",
-            state: :published,
-            platform_id: "urn:li:share:7000000000000000001",
-            url: "https://www.linkedin.com/feed/update/urn:li:share:7000000000000000001/"
-          }
-        ]
-      })
-
-    {:ok, lv, _html} = live(conn, ~p"/admin/thoughts/new?follows=#{earlier.number}")
-
-    lv |> form("#thought-form", thought: %{body: "More."}) |> render_change()
-    assert has_element?(lv, "#platform-linkedin", "A comment · 5/1,250")
-
-    lv |> form("#thought-form") |> render_submit()
-    assert has_element?(lv, "#review-linkedin-comment-note", "##{earlier.number}")
-    assert has_element?(lv, "#review-linkedin-root", earlier.body)
-    assert has_element?(lv, "#review-linkedin-comment", "More.")
-    lv |> element("#back-button") |> render_click()
-
-    lv |> form("#thought-form", thought: %{body: String.duplicate("a", 1300)}) |> render_change()
-    assert has_element?(lv, "#review-button[disabled]")
   end
 end

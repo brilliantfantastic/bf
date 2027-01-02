@@ -62,9 +62,7 @@ defmodule BrilliantFantastic.Thoughts.Echo do
   Marks an `uncertain` Echo `published` from the address of the post an
   admin found on the platform. The address must be on the platform's own
   site. A LinkedIn address that names its post's URN also sets
-  `platform_id`, which deleting the post later needs. For a follow-up's
-  comment, only the comment's own URN does: its address names the post
-  it's on too, which mustn't be deleted in its place.
+  `platform_id`, which deleting the post later needs.
   """
   def posted_changeset(echo, attrs) do
     echo
@@ -82,7 +80,6 @@ defmodule BrilliantFantastic.Thoughts.Echo do
   end
 
   @post_urn ~r/urn:li:(?:share|ugcPost):\d+/
-  @comment_urn ~r/urn:li:comment:\(urn:li:\w+:\d+,\d+\)/
 
   @platform_sites %{"bluesky" => "bsky.app", "linkedin" => "linkedin.com"}
 
@@ -102,21 +99,14 @@ defmodule BrilliantFantastic.Thoughts.Echo do
 
   defp put_platform_id(%{valid?: true} = changeset) do
     url = URI.decode(get_change(changeset, :url))
-    pattern = if comment?(changeset.data), do: @comment_urn, else: @post_urn
 
-    case Regex.run(pattern, url) do
+    case Regex.run(@post_urn, url) do
       [urn] -> put_change(changeset, :platform_id, urn)
       nil -> changeset
     end
   end
 
   defp put_platform_id(changeset), do: changeset
-
-  # A LinkedIn comment's saved body names the post it's on.
-  defp comment?(%__MODULE__{parts: [%{record: record} | _]}) when is_map(record),
-    do: is_map_key(record, "object") or is_map_key(record, :object)
-
-  defp comment?(_echo), do: false
 
   defp validate_url_when_published(changeset) do
     if get_field(changeset, :state) == :published,

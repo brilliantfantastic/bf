@@ -1,8 +1,8 @@
 defmodule BrilliantFantasticWeb.EchoPreviews do
   @moduledoc """
   Echoes drawn as the platforms show them, for the composer: a Bluesky
-  thread and a LinkedIn post or comment, with the connected account's
-  name and picture. Drawn by the site from what will be sent; nothing is
+  thread and a LinkedIn post, with the connected account's name and
+  picture. Drawn by the site from what will be sent; nothing is
   fetched from the platforms.
 
   Each comes in two sizes. `compact` is for the composer, beside the text
@@ -225,47 +225,6 @@ defmodule BrilliantFantasticWeb.EchoPreviews do
         </div>
       <% end %>
     </article>
-    """
-  end
-
-  @doc """
-  A comment on LinkedIn, under the post it comments on, which is faded
-  and cut short. The compact one leaves the post out.
-
-  The post is `"<prefix>-root"` and the comment `"<prefix>-comment"`.
-  """
-  attr :prefix, :string, required: true
-  attr :account, :map, required: true
-  attr :text, :string, required: true
-  attr :root, Thought, default: nil, doc: "the Thought whose post it comments on"
-  attr :compact, :boolean, default: false
-
-  def linkedin_comment(assigns) do
-    ~H"""
-    <div class={["li-post", @compact && "li-post-compact"]}>
-      <div :if={@root && not @compact} id={"#{@prefix}-root"} class="li-root">
-        <div class="flex items-center gap-2">
-          <.avatar account={@account} class="size-8" />
-          <p class="truncate text-sm font-semibold">{@account.name}</p>
-        </div>
-        <p class="mt-1.5 line-clamp-2 whitespace-pre-line text-sm">{@root.body}</p>
-      </div>
-      <div id={"#{@prefix}-comment"} class="flex gap-2 px-4 py-3">
-        <.avatar account={@account} class="size-8" />
-        <div class="min-w-0 flex-1">
-          <div class="li-bubble">
-            <p class="flex items-baseline justify-between gap-2 text-sm leading-tight">
-              <span class="truncate font-semibold">{@account.name}</span>
-              <span class="shrink-0 text-xs text-base-content/55">now</span>
-            </p>
-            <p class="mt-1 whitespace-pre-wrap text-sm">{@text}</p>
-          </div>
-          <p class="mt-1 px-3 text-xs font-semibold text-base-content/55" aria-hidden="true">
-            Like · Reply
-          </p>
-        </div>
-      </div>
-    </div>
     """
   end
 

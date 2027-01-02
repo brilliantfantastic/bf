@@ -30,15 +30,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
   posted, and the next one uploads again.
 
   A follow-up is a post of its own, ending with a link to the post of the
-  Thought it follows, when that one is on LinkedIn. Once the connection
-  is granted the permission to comment (see
-  `BrilliantFantastic.Connections.linkedin_comments?/1`), it's a comment
-  on the first post of its chain instead (see `comment_on/1`). A comment
-  is plain text with every link kept. It has no photos or card, so a
-  follow-up with photos links back to the Thought. It's saved and sent by
-  the same rules as a post. Its `platform_id` is the comment's URN, and
-  its saved body keeps the post it's on, as `object`, which deleting it
-  needs.
+  Thought it follows, when that one is on LinkedIn.
 
   Deleting an Echo deletes its post by the URN saved in `platform_id`.
   One with no URN but a saved post may be on LinkedIn under a name we
@@ -66,11 +58,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
   def publish(%Echo{} = echo) do
     with {:ok, connection} <- Connections.linkedin_session() do
       followed = Thoughts.followed_echo(echo.thought, "linkedin")
-
-      case Connections.linkedin_comments?(connection) && comment_on(followed) do
-        post_urn when is_binary(post_urn) -> publish_comment(echo, post_urn, connection)
-        _post -> publish_post(echo, connection, followed && followed.url)
-      end
+      publish_post(echo, connection, followed && followed.url)
     end
   end
 
@@ -82,50 +70,7 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
     end
   end
 
-  defp publish_comment(echo, post_urn, connection) do
-    comment = comment(echo.thought, post_urn, connection.account_id)
-
-    with {:ok, echo} <- save_post(echo, comment) do
-      send_comment(echo, post_urn, comment, connection)
-    end
-  end
-
-  @doc """
-  The URN of the post a follow-up to this Echo comments on: the Echo's own
-  post, or for a comment, the post it's on. Nil when there's none to
-  comment on, so the follow-up is a post of its own.
-  """
-  @spec comment_on(Echo.t() | nil) :: String.t() | nil
-  def comment_on(%Echo{platform_id: "urn:li:comment:" <> _, parts: [%{record: record} | _]}),
-    do: object(record)
-
-  def comment_on(%Echo{platform_id: "urn:li:" <> _ = urn}),
-    do: if(Regex.match?(~r/^urn:li:(share|ugcPost):\d+$/, urn), do: urn)
-
-  def comment_on(_echo), do: nil
-
-  # A saved body's keys are strings once it's been read back.
-  defp object(record), do: record["object"] || record[:object]
-
   @impl true
-  def delete(%Echo{platform_id: "urn:li:comment:" <> _ = urn, parts: [%{record: record} | _]}) do
-    with post_urn when is_binary(post_urn) <- object(record),
-         [_, id] <- Regex.run(~r/,(\d+)\)$/, urn),
-         {:ok, connection} <- Connections.linkedin_session() do
-      connection.credentials["access_token"]
-      |> LinkedIn.delete_comment(post_urn, id)
-      |> deleted()
-    else
-      {:error, reason} -> {:error, reason}
-      _unknown -> by_hand()
-    end
-  end
-
-  # A comment whose own URN isn't known: deleting by the post's would
-  # take down the post it's on.
-  def delete(%Echo{parts: [%{record: record} | _]}) when is_map_key(record, "object"),
-    do: by_hand()
-
   def delete(%Echo{platform_id: "urn:li:" <> _ = urn}) do
     with {:ok, connection} <- Connections.linkedin_session() do
       connection.credentials["access_token"] |> LinkedIn.delete_post(urn) |> deleted()
@@ -149,20 +94,6 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
     do:
       {:error,
        {:refused, "LinkedIn never said which post it is, so it can't be deleted from here"}}
-
-  @doc false
-  # A follow-up as LinkedIn's Comments API takes it.
-  def comment(thought, post_urn, actor) do
-    link_back =
-      if thought.images != [],
-        do: BrilliantFantasticWeb.Endpoint.url() <> "/thoughts/#{thought.number}"
-
-    %{
-      actor: actor,
-      object: post_urn,
-      message: %{text: Text.LinkedIn.comment(thought.body, link_back)}
-    }
-  end
 
   @doc false
   # The post as LinkedIn's Posts API takes it. `content` is the uploaded
@@ -233,42 +164,14 @@ defmodule BrilliantFantastic.Thoughts.Publishers.LinkedIn do
            response: response
          }}
 
-      error ->
-        not_sent(echo, error)
-    end
-  end
-
-  defp send_comment(echo, post_urn, comment, connection) do
-    case LinkedIn.create_comment(connection.credentials["access_token"], post_urn, comment) do
-      {:ok, urn, response} ->
-        {:ok, %{url: comment_url(post_urn, urn), platform_id: urn, response: response}}
-
-      # Most likely a connection made before commenting was asked for.
-      {:error, {:refused, 403, body}} ->
-        forget_post(echo)
-
+      {:error, {:unclear, reason}} ->
         {:error,
-         {:refused,
-          "LinkedIn refused the comment (403): #{message(body)}. " <>
-            "Reconnect LinkedIn to allow comments."}}
+         {:uncertain, "LinkedIn didn't answer, so it may have posted: #{describe(reason)}"}}
 
-      error ->
-        not_sent(echo, error)
+      {:error, reason} ->
+        forget_post(echo)
+        not_posted(reason)
     end
-  end
-
-  defp comment_url(post_urn, comment_urn),
-    do:
-      "https://www.linkedin.com/feed/update/#{post_urn}/?commentUrn=" <>
-        URI.encode_www_form(comment_urn)
-
-  defp not_sent(_echo, {:error, {:unclear, reason}}) do
-    {:error, {:uncertain, "LinkedIn didn't answer, so it may have posted: #{describe(reason)}"}}
-  end
-
-  defp not_sent(echo, {:error, reason}) do
-    forget_post(echo)
-    not_posted(reason)
   end
 
   # LinkedIn didn't make the post, so the next attempt can send it.
